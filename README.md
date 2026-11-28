@@ -64,6 +64,7 @@ Before passing the prompt to the coach, copy the contents of the matching `disci
 | `discipline_fitness.md` | Fitness / health athlete without a race goal / VO2max maintenance, consistency, no taper |
 | `discipline_cross.md` | Cyclocross racer / starts, low-speed accelerations, race weekends as key sessions |
 | `discipline_zwift.md` | Zwift racer / start block, VO2max, threshold under constant pressure, race-frequency cap |
+| `discipline_gravel.md` | Gravel racer (3–6 h) / steady-load durability, late-ride threshold, start block, fueling |
 
 This keeps the base prompt stable while allowing the athlete profile to be swapped out per use.
 
@@ -244,6 +245,7 @@ intervals-icu-sync/
 │   ├── discipline_criterium.md     # Athlete profile block: criterium / W' focus
 │   ├── discipline_cross.md         # Athlete profile block: cyclocross / starts, race weekends
 │   ├── discipline_fitness.md       # Athlete profile block: fitness / health, no race goal
+│   ├── discipline_gravel.md        # Athlete profile block: gravel race / durability, late-ride threshold
 │   ├── discipline_marathon.md      # Athlete profile block: mountain marathon / ultra-long endurance
 │   ├── discipline_roadrace.md      # Athlete profile block: road race / durability focus
 │   └── discipline_zwift.md         # Athlete profile block: Zwift racing / start block, race cap
@@ -528,7 +530,7 @@ The estimate uses `16.6 + 8.87 * p5min W/kg`. Classification also includes
 leaves the percentage and flag null. Unless the flag is boolean `true`,
 the coach must not use the VO2Max value/category as limiter or performance
 trend evidence and states once that a maximal 5-minute effort is missing.
-Week-data schema version is `1.6.2`; the generated C# contract uses
+Week-data schema version is `1.6.3`; the generated C# contract uses
 `JsonElement?` for the boolean/string/null flag.
 
 ```bash
@@ -702,7 +704,7 @@ when the request says `Strength phase for this plan: none` or the athlete says
 so in chat.
 Planned events are fetched through Sunday of the current week, including the
 full ISO week containing the history start. The raw history remains internal.
-Week-data schema version is 1.6.2.
+Week-data schema version is 1.6.3.
 The local and hosted MCP `prepare_week_data` tools use the same derivation.
 Set `STRENGTH_HISTORY_WEEKS` to change the default history window, including
 the window used for the untagged count. In the coach activity payload, `is_hard_session` is true for

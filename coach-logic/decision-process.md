@@ -150,14 +150,16 @@ steady aerobic pacing, fueling mandatory (below).
   not count as a key session and do not change the ride's tag.
 
 ### Race-specific
-For criterium / road-race / cyclocross / Zwift-racing goals (discipline
-block). Select breakaway sets (Z6 + Z4), criterium microbursts (Z6 + Z2),
-standing starts (Z7), or the Zwift race start (Z6 → Z4) from
-workout-library.md.
+For criterium / road-race / cyclocross / Zwift-racing / gravel goals
+(discipline block). Select breakaway sets (Z6 + Z4), criterium microbursts
+(Z6 + Z2), standing starts (Z7), the Zwift race start (Z6 → Z4), or the
+late-ride threshold structure (Z2 → Z4) from workout-library.md.
 Breakaway sets use full recovery between sets; microbursts use incomplete
 recovery within a block and full recovery between blocks; standing starts
 use full recovery between every effort; the Zwift race start has no
 recovery between its Z6 opening and the Z4 block.
+The late-ride threshold block is part of the long ride and replaces it; do
+not plan a second long ride in that week.
 Use one or more "race-specific-<level>" tags; downstream logic derives the
 race classification from those tags.
 
@@ -368,9 +370,10 @@ Decide per workout how it will most likely be ridden. This drives the
    recovery rides; there are no per-type exceptions.
 
 Set `activity_type` accordingly: `VirtualRide` for indoor; omit the field
-(= `Ride`) for outdoor. When the default was derived from data rather than
-stated by the athlete, name it in one sentence in the plan text so the
-athlete can correct it. Do not ask.
+(= `Ride`) for outdoor. A discipline block may name another outdoor ride type
+(for example `GravelRide`); it follows the outdoor step model. When the
+default was derived from data rather than stated by the athlete, name it in
+one sentence in the plan text so the athlete can correct it. Do not ask.
 
 ---
 
@@ -379,8 +382,9 @@ athlete can correct it. Do not ask.
 - `activity_type: VirtualRide` → detailed steps (warmup, intervals,
   recovery, cooldown)
 - WeightTraining → no steps; use the Strength (off-bike) description template.
-- outdoor (`Ride`) → simplified, max 3–5 steps (warmup, main, optional key
-  effort, cooldown); embedded sprints go into the description, not into steps
+- outdoor (`Ride`, `GravelRide`, `MountainBikeRide`) → simplified, max 3–5
+  steps (warmup, main, optional key effort, cooldown); embedded sprints go
+  into the description, not into steps
 - Event → exactly one key effort; may replace a structured session
 - Prefer physiological accuracy over fragmentation
 - Select concrete structures from workout-library.md; all intensities use

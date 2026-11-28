@@ -149,11 +149,12 @@ Neuromuscular Sprints" above.
 
 ## Race-Specific / Zwift Race Start (Z6 → Z4)
 
-Simulates the opening of a Zwift race: the group sorts itself in the
-first 1–3 minutes at Z6 from rolling speed, then the pace settles just
-below or at threshold with no coasting. The Z4 block follows the Z6
-opening immediately, without recovery; recovery (Z1) comes only between
-repetitions.
+Simulates the opening of a Zwift race and is also used as the gravel
+start simulation, ridden outdoors from rolling speed: the group sorts
+itself in the first 1–3 minutes at Z6 from rolling speed, then the pace
+settles just below or at threshold with no coasting. The Z4 block follows
+the Z6 opening immediately, without recovery; recovery (Z1) comes only
+between repetitions.
 
 | Dose     | Structure                                        | Tag |
 | -------- | ------------------------------------------------ | --- |
@@ -163,8 +164,29 @@ repetitions.
 
 Z4 block at threshold (95–100% FTP), not sweet spot. Ride the Z6 opening
 from rolling speed at high cadence — this is not a standing start.
-Always `activity_type: VirtualRide` with detailed steps. Description
-includes cooling and a pre-race carbohydrate note.
+As a Zwift race start: always `activity_type: VirtualRide` with detailed
+steps; the description includes cooling and a pre-race carbohydrate note.
+As a gravel start simulation: `activity_type` and the step model follow
+"Training Environment" in decision-process.md.
+
+
+## Race-Specific / Late-Ride Threshold (Z2 → Z4)
+
+Trains fatigue resistance for gravel races and long road races:
+threshold power after hours of steady riding. The Z4 block sits in the
+last third of a long ride, after an uninterrupted Z2 lead-in; it is
+never ridden at the start. Recovery between Z4 efforts is Z2, not Z1.
+
+| Dose     | Structure                                                  | Tag |
+| -------- | ---------------------------------------------------------- | --- |
+| High     | 3 h Z2, then 3×12 min Z4 (5 min Z2 between), 15 min Z2      | race-specific-high |
+| Moderate | 2.5 h Z2, then 2×12 min Z4 (5 min Z2 between), 15 min Z2    | race-specific-moderate |
+| Low      | 2 h Z2, then 2×8 min Z4 (4 min Z2 between), 15 min Z2       | race-specific-low |
+
+The ride is one session: it replaces the week's long ride and carries
+the race-specific tag, not an aerobic-threshold tag. Fueling per
+decision-process.md is mandatory; stop the Z4 block when power drops
+below Z4 instead of finishing the set at lower power.
 
 
 

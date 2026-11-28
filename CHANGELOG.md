@@ -7,6 +7,16 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-11-28
+
+Project and week-data schema version (`VERSION`, `schema_version`) is 1.6.3.
+
+### Added
+
+- Added the `gravel` discipline profile (`prompts/discipline_gravel.md`) for gravel racers (3–6 h): steady-load aerobic durability first, a late-ride threshold block inside the long ride in Build and Peak, low-cadence threshold work, a start simulation alternating with VO2max, strict long-ride fueling, `GravelRide` as the planned activity type when the athlete's long rides use it, and handling of gravel rides without power data.
+- Registered `gravel` as a runtime discipline in the Foundry agent (`agent.yaml`, `deploy_agent.py`), the Chainlit and invoke test clients, and the documentation tables.
+- Added a "Late-Ride Threshold (Z2 → Z4)" structure to the workout library with low, moderate, and high doses; it replaces the week's long ride and carries a `race-specific` tag. `decision-process.md` selects it for gravel goals, the Zwift race start doubles as the gravel start simulation, and outdoor ride types named by a discipline block (`GravelRide`, `MountainBikeRide`) follow the outdoor step model.
+
 ## [1.6.2] - 2026-11-14
 
 Project and week-data schema version (`VERSION`, `schema_version`) is 1.6.2.

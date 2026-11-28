@@ -34,6 +34,7 @@ Before passing the prompt to the coach, copy the contents of the matching `disci
 | `discipline_fitness.md` | Fitness / health athlete without a race goal / VO2max maintenance, consistency, no taper |
 | `discipline_cross.md` | Cyclocross racer / starts, low-speed accelerations, race weekends as key sessions |
 | `discipline_zwift.md` | Zwift racer / start block, VO2max, threshold under constant pressure, race-frequency cap |
+| `discipline_gravel.md` | Gravel racer (3–6 h) / steady-load durability, late-ride threshold, start block, fueling |
 
 ## `coach-logic/` – domain knowledge modules
 
