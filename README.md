@@ -101,7 +101,8 @@ recommendations. Python callers can use
 
 The MCP response is a native JSON object in `structuredContent`, with a
 declared output schema, not a serialized JSON string in a `result` field.
-It contains `checks` (eight areas, each with `area`, `status`,
+It contains `checks` (eight areas, plus `run_settings` for athletes with a run
+in the last 28 days; each with `area`, `status`,
 `explanation`, `evidence`, and `context`), `overall`, `non_ok_count`,
 `suggested_fix`, `report_text`, and the input date/window metadata.
 `report_text` contains one line per area plus one summary line; explanations
@@ -117,6 +118,7 @@ are in English and can be translated by the caller without changing statuses.
 | Activity feedback | In that same window, consider only non-`WeightTraining` activities (RPE and carbohydrate intake are optional for strength, decision D6). `OK` if every applicable activity has non-null `rpe` and non-null `carbs_ingested_g` (zero counts as recorded), or if only strength activities are present. `Missing` if there are no activities at all, or if RPE or carbohydrate data is absent for every applicable activity; otherwise incomplete feedback is `Warning`. Evidence reports `applicable_activities` and `strength_activities_excluded`. |
 | Historical targets | `OK` if any `training_load_history` entry has a non-null `weekly_load_target` (including zero); otherwise `Missing`. |
 | Strength tagging | `Warning` (never `Missing`) when `week_summary.strength.tagging_reminder_needed` is true. Lists eligible exported `WeightTraining` activities from the previous ISO Monday through `current_date` (date, name, id, and phase/source when available), excluding activity-/plan-resolved sessions and sessions with `strength_tagging_reminder_needed: false`. For source `none`, suggests `strength-<current_phase>` or `strength-adaptation` when the current phase is null. For `inferred`, says "counted as <phase> - tag the session if it was a different phase", using the session's `strength_phase`. `OK` when the flag is false or the strength summary is absent. Evidence: `tagging_reminder_needed`, `untagged_activities`, `suggested_tag`, `current_phase`, window dates. The listing cannot extend beyond the exported activity window; the coach itself never mentions tagging. |
+| Run settings | Emitted **only** when the athlete has a run (`Run`, `TrailRun`, `VirtualRun`) in the last 28 days: a run among the lookback activities, or any of the last four values of `week_summary.running.runs_per_7d_last_6` above 0. Athletes who do not run, or whose last run is older, get no row. `Warning` (never `Missing`) when `metrics.run` is null or `metrics.run.lthr` is null or not positive: run heart rate zones and run load fall back to unsuitable values. `OK` otherwise; when `metrics.run.lthr` equals the cycling `metrics.lthr`, the explanation adds that identical values usually mean the cycling value was copied. A missing threshold pace is never a warning and is not mentioned. Evidence: `run_lthr`, `cycling_lthr`, `runs_last_28d`. Area key `run_settings`; it is the last entry in `checks`. |
 
 If `0.95 * metrics.power_profile.p20min.watts` is more than 20% below FTP,
 the FTP check adds context about the power-profile window and potentially
@@ -126,8 +128,14 @@ change the status or overall rating.
 Overall completeness is `Good` for zero non-OK areas, `Partial` for one or
 two, and `Limited` for three or more. The single suggested fix uses a stable
 priority: `Missing` before `Warning`, then season plan, wellness, FTP, W',
-feedback, activity density, historical targets, and strength tagging. This is a data-quality
+run settings, feedback, activity density, historical targets, and strength tagging. This is a data-quality
 priority, not a training prescription; complete data requires no fix.
+
+When run settings is the suggested fix, the summary says: "Set a run threshold
+heart rate in the intervals.icu Run sport settings. Starting point: cycling
+threshold heart rate plus about 5-10 bpm, or the lactate threshold estimate
+from your watch; refine it after a few weeks of regular running." The same
+text is part of the area's explanation whenever its status is `Warning`.
 
 When strength tagging is the suggested fix, the summary says: "Untagged strength
 sessions are counted as the current phase. Tag a session only if it was a
@@ -221,6 +229,7 @@ Project repository: [github.com/rbrands/training-architect](https://github.com/r
 intervals-icu-sync/
 ├── scripts/                        # Runnable entry-point scripts
 │   ├── get_activities.py           # Fetch activities → data/raw/
+│   ├── get_run_history.py          # Fetch compact run history → data/processed/
 │   ├── get_metrics.py              # Fetch athlete metrics → data/processed/
 │   ├── get_training_plan.py        # Fetch active training plan → data/processed/
 │   ├── analyze_week.py             # Analyze current calendar week (Joe Friel)
@@ -283,6 +292,7 @@ intervals-icu-sync/
 │   ├── genai_without_mcp.md       # Any-GenAI workflow without MCP (English)
 │   ├── webinar_notes.md            # Webinar companion guide (German)
 │   ├── prompt_library.md           # Copy-paste prompts for ChatGPT / Claude (DE + EN)
+│   ├── running.md                  # Running status rules and thresholds (English)
 │   ├── strength_training.md        # Planned strength-training integration and data rules
 │   └── training_readiness.md       # Training Readiness traffic-light explainer (English)
 ├── notebooks/
@@ -290,10 +300,13 @@ intervals-icu-sync/
 ├── src/
 │   └── intervals_icu/
 │       ├── __init__.py
+│       ├── activity_types.py       # Shared activity type groups (run types)
 │       ├── client.py               # HTTP client (intervals.icu API)
 │       ├── config.py               # Loads API_KEY, ATHLETE_ID from .env
 │       ├── data_quality.py         # Shared deterministic athlete-data quality checks
 │       ├── dfa_a1.py               # Shared DFA alpha 1 analysis of in-ride R-R intervals (hrv stream)
+│       ├── pace.py                 # Shared running pace conversion (m/s → "m:ss" per km)
+│       ├── running.py              # Deterministic running status from the run history
 │       ├── strength.py              # Canonical strength phase tags and phase mapping
 │       ├── training_readiness.py   # Shared readiness traffic-light calculation
 │       ├── week_data_schema.py     # Pydantic models for consolidated week_data JSON schema
@@ -449,6 +462,7 @@ flowchart TD
     API([intervals.icu API])
 
     API --> GA[get_activities.py]
+    API --> GRH[get_run_history.py]
     API --> GM[get_metrics.py]
     API --> GTP[get_training_plan.py]
     API --> PA[prepare_activities_for_coach.py]
@@ -457,6 +471,8 @@ flowchart TD
     API --> FP[fueling_planner.py]
 
     GA --> RAW[(data/raw/\nactivities_date.json)]
+    GRH --> RUNHIST[(data/processed/\nrun_history_date.json)]
+    RUNHIST --> AW
     GM --> METRICS[(data/processed/\nmetrics_date.json)]
     GTP --> TPLAN[(data/processed/\ntraining_plan_date.json)]
     PA --> COACH_A[(data/processed/\ncoach_input_monday.json)]
@@ -466,7 +482,7 @@ flowchart TD
     TPLAN --> PPW[prepare_planned_workouts_for_coach.py]
     PPW --> PLANNED[(data/processed/\nplanned_workouts_monday.json)]
 
-    RAW & METRICS & COACH_A & FUELING & SUMMARY & FPLAN & PLANNED --> PW[prepare_week_for_coach.py]
+    RAW & RUNHIST & METRICS & COACH_A & FUELING & SUMMARY & FPLAN & PLANNED --> PW[prepare_week_for_coach.py]
     PW --> CONSOLIDATED[(data/processed/\ncoach_input_monday.json\nconsolidated)]
 
     CONSOLIDATED --> COACH[[Coach\nChatGPT / Claude]]
@@ -512,11 +528,26 @@ Output: `data/raw/activities_{date}.json`
 
 ---
 
+### `get_run_history.py`
+
+Fetches a compact run history (`Run`, `TrailRun`, `VirtualRun`; STRAVA-source duplicates excluded) for the last 8 weeks and saves it to `data/processed/`. Each row contains only `id`, `type`, `start_date_local`, `moving_time`, `distance`, `icu_training_load`, and `source`. When `LOOKBACK_DAYS` is larger than 14, the window is extended so that the oldest exported run still has its full history.
+
+The file is an intermediate input, not part of the coach dataset: `analyze_week.py` derives `week_summary.running` from it and annotates the raw activities, and the consolidation step annotates the exported runs with `run_status_before` from the same file. The status rules and thresholds are documented in [`docs/running.md`](docs/running.md).
+
+```bash
+python scripts/get_run_history.py
+```
+
+Output: `data/processed/run_history_{date}.json`
+
+---
+
 ### `get_metrics.py`
 
 Fetches athlete performance metrics: the current Ride FTP from the athlete settings, FTP classification by age/sex (including W/kg), VO2Max, VO2Max classification by age/sex, eFTP, the percentage delta between FTP and eFTP (`ftp_eftp_delta_pct`), W', rolling W', the configured Ride power zone upper bounds as % FTP (`power_zones_pct`, used as the Zone 2 reference for the DFA a1 aerobic-threshold estimate), weight, CTL, ATL, resting HR, HRV, and the 42-day power profile. The consolidated `training_load_history` also includes four completed weekly CTL/ATL snapshots with the same explicit form fields as `week_summary`, alongside the weekly TSS target and actual load.
-In consolidated `coach_input` payloads, `ctl` and `atl` are surfaced under `week_summary` (together with form fields) to keep readiness metrics in one place. The consolidation step also writes an explainable daily traffic light to `week_summary.training_readiness`, combining form, hard-session recency, HRV, resting HR, and sleep. Every exported activity includes `is_hard_session`, using the same classification as hard-session recency. A resolved `WeightTraining` activity in the `maximum` strength phase counts as hard. A non-WeightTraining activity with TSS at least 2.5 x current CTL (when CTL > 0) or RPE >= 7 counts as hard regardless of its training distribution. In addition, `HIIT` and `Polarized` sessions always count as hard, while `Threshold` sessions require at least 50 TSS or RPE >= 7 so short, easy rides with incidental Z3/Z4 time do not reset hard-session recency.
+In consolidated `coach_input` payloads, `ctl` and `atl` are surfaced under `week_summary` (together with form fields) to keep readiness metrics in one place. The consolidation step also writes an explainable daily traffic light to `week_summary.training_readiness`, combining form, hard-session recency, HRV, resting HR, and sleep. Every exported activity includes `is_hard_session`, using the same classification as hard-session recency. A resolved `WeightTraining` activity in the `maximum` strength phase counts as hard. A non-WeightTraining activity with TSS at least 2.5 x current CTL (when CTL > 0) or RPE >= 7 counts as hard regardless of its training distribution. In addition, `HIIT` and `Polarized` sessions always count as hard, while `Threshold` rides require at least 50 TSS or RPE >= 7 so short, easy rides with incidental Z3/Z4 time do not reset hard-session recency. `Threshold` runs (`Run`, `TrailRun`, `VirtualRun`) always count as hard: the load floor is calibrated for rides, and run loads are lower for the same recovery cost (see `docs/training_readiness.md`). Next to `is_hard_session`, every activity carries `hard_session_reason` from the same function: `intensity` (distribution rule), `rpe`, `load` (TSS relative to CTL), `strength_maximum`, `returning_run` (a run with `run_status_before` = `returning` that no other rule made hard), or `null` when the session is not hard. When several apply, the first of `intensity`, `rpe`, `load`, `returning_run` is reported.
 Also exports `wellness_trends` for `weight`, `resting_hr`, and `hrv` with only: `current`, `avg_7d`, `avg_prev_7d`, and `trend_7d`.
+The athlete's Run sport settings (the `sportSettings` entry whose `types` contain `Run`) are exported as a nested `metrics.run` object: `lthr` and `max_hr` (bpm), `hr_zones_bpm` (zone upper bounds in bpm from `hr_zones`, `null` when absent), and `threshold_pace_per_km` (`m:ss` per km from `threshold_pace` in m/s, `null` when unset). `metrics.run` is `null` when the athlete has no Run settings entry, and every field is `null` when its value is missing or malformed. The top-level `lthr` and `max_hr` are unchanged: they come from the latest activity with a rolling FTP and are cycling values, so run heart rate must be judged against `metrics.run.lthr`. A `null` `threshold_pace_per_km` means no run threshold pace is set and run load is heart-rate based.
 Weight values are normalized to kilograms (kg). If the athlete account stores weight in pounds, `get_metrics.py` converts it to kg before writing outputs.
 
 **Power Profile Type**: Adds a heuristic rider type estimate to `metrics.power_profile` using the 42-day power curve (`p15s`, `p1min`, `p5min`, `p20min`, `curve_slope`). Exposed fields are `type`, `type_key`, `heuristic_score`, `type_scores`, and `type_method` (currently `heuristic_v1`).
@@ -530,7 +561,7 @@ The estimate uses `16.6 + 8.87 * p5min W/kg`. Classification also includes
 leaves the percentage and flag null. Unless the flag is boolean `true`,
 the coach must not use the VO2Max value/category as limiter or performance
 trend evidence and states once that a maximal 5-minute effort is missing.
-Week-data schema version is `1.6.3`; the generated C# contract uses
+Week-data schema version is `1.7.0`; the generated C# contract uses
 `JsonElement?` for the boolean/string/null flag.
 
 ```bash
@@ -545,6 +576,8 @@ Output: `data/processed/metrics_{date}.json`
 
 Analyzes the current calendar week (Mon–Sun) using Joe Friel training principles. Classifies Ride sessions (VO2max / Threshold / Endurance), computes aerobic decoupling (for Base/Pyramidal/Threshold rides ≥ 90 min only), and prints a coaching interpretation.
 `total_training_load`, `number_of_activities`, `total_time_hours`, and `longest_activity_hours` aggregate Ride and Run activities and exclude `WeightTraining`. The `ride_*`, `run_*`, and `strength_*` load/session/time fields report each sport separately. Training-distribution sessions, decoupling, aerobic-threshold estimates, and `days_since_*` remain Ride-only; long-ride counting for fueling decisions is handled in `fueling_analysis.weekly_summary.number_of_long_rides`.
+
+**Running status**: When today's `run_history_{date}.json` exists (see `get_run_history.py`), the summary gains `running` with `status` (`established`, `building`, or `returning`), `status_reason`, `days_since_last_run`, `runs_per_7d_last_6` and `run_minutes_per_7d_last_6` (six rolling 7-day windows, oldest first), and `longest_run_minutes_last_28d`. The block is `null` when the history contains no run in the last 8 weeks and the key is omitted when the history file is missing. The status uses rolling 7-day windows instead of ISO weeks, so it does not flip on Mondays. The script also sets `run_status_before` on the raw run activities before computing `days_since_last_hard_session`: a run started as `returning` counts as a hard session. Rules and thresholds: [`docs/running.md`](docs/running.md).
 
 Also computes **Form %** based on CTL (fitness) and ATL (fatigue), and writes `ctl`/`atl` alongside form fields into `week_summary`, including weeks with no qualifying rides yet:
 
@@ -585,6 +618,19 @@ Output: console + `data/processed/week_summary_{monday}.json`
 
 Exports a simplified JSON of cycling, running, and `WeightTraining` activities in the active lookback window (`LOOKBACK_DAYS`, default: `7`) for sharing with a coach or ChatGPT. Cycling and running exports include duration, training load, HR (avg/max), RPE, interval summary, zone distribution from `icu_zone_times` or fallback `icu_hr_zone_times`, compact interval HR analysis (`interval_hr_analysis` with `hr_start_avg`, `hr_end_avg`, `hr_drift_pct`, `hr_power_decoupling`), decoupling, and carbohydrate intake. `WeightTraining` exports use a reduced field set only: `id`, `type`, `date`, `name`, `duration_hours`, `training_load`, `ctl`, `atl`, `form_absolute`, the three load deltas, `rpe`, `tags`, and `notes`; no power, heart-rate, zone, interval, decoupling, W'bal, power-curve, DFA, fueling, or weather fields are included, and none of those analyses are run. For cycling and running activities, power, FTP, polarization index, power-curve, and W'bal fields are included only when an activity has power data. The HR interval summary is computed only from eligible WORK intervals (minimum 120 seconds and minimum 95% FTP intensity). Decoupling labels are only classified for Base/Pyramidal/Threshold activities ≥ 90 min; shorter or high-intensity activities show `"limited durability signal"`.
 Ride-level W' fields use `icu_w_prime`; if that value is missing or `0`, the scripts automatically fall back to `icu_rolling_w_prime`. These fields are omitted for activities without power data.
+Running activities (`Run`, `TrailRun`, `VirtualRun`) additionally carry ready-to-read run fields; rides and `WeightTraining` never contain these keys. Each field is `null` when intervals.icu supplies no usable source value:
+
+| Field | Meaning | intervals.icu source |
+|---|---|---|
+| `distance_km` | Distance in km, two decimals | `distance` (m), fallback `icu_distance` |
+| `elevation_gain_m` | Total ascent in whole meters | `total_elevation_gain` |
+| `avg_pace_per_km` | Average pace as `m:ss` per km, e.g. `"5:32"` | `pace` (m/s), fallback `average_speed`, last fallback `distance` / `moving_time` |
+| `gap_per_km` | Grade adjusted pace as `m:ss` per km; never filled with the plain pace | `gap` (m/s) |
+| `threshold_pace_per_km` | Run threshold pace as `m:ss` per km | `threshold_pace` (m/s) |
+| `gap_intensity_pct` | GAP speed (pace speed when GAP is missing) as % of threshold pace speed, one decimal; not comparable to cycling IF | derived |
+| `load_source` | `"pace"`, `"hr"`, or `"power"`: the load model whose value matches `icu_training_load` within 1 (closest match wins) | `pace_load`, `hr_load`, `power_load` |
+
+Pace strings are rounded to full seconds. Speeds that are missing, non-numeric, zero, negative, or slower than 30:00/km yield `null`; the conversion lives in `src/intervals_icu/pace.py` and is shared with `get_metrics.py`. The source keys are collected in `_RUN_SOURCE_KEYS` and `_RUN_LOAD_SOURCE_KEYS` in the script.
 WeightTraining activities are always kept within the export window, except STRAVA duplicates; load is optional. Missing `training_load` stays null on the activity, contributes zero to weekly strength load sums, and does not affect tag/date-based phase counts or hard-session classification.
 For longer rides that were ridden as aerobic sessions (≥ 60 min, HR data, not a race, no `lactate-threshold-*`/`vo2max-*`/`race-specific-*` tag, and either a canonical `aerobic-threshold-*`/`recovery-*` tag or a `Base`/`Pyramidal` `training_distribution` — the tag has priority because outdoor terrain often pushes an easy ride's power distribution into Z3/Z4) whose intervals.icu `stream_types` include `hrv`, the script analyzes the recorded R-R intervals and adds a compact `dfa_a1_summary` (DFA alpha 1: artifact and coverage quality gate, mean a1, share of time above 0.75 / below 0.5, and power and HR at a1 ≈ 0.75 as a per-ride aerobic-threshold estimate, plus `power_at_0_75_pct_ftp` relative to the activity FTP; in-ride durability remains a `decoupling` reading). At most the three newest qualifying rides are analyzed per run; threshold workouts, HIIT and fast group rides are deliberately skipped so that a low aerobic share never reads as a warning for an intentionally hard ride. The key is omitted entirely for rides without an `hrv` stream or outside the gate, and `valid: false` with a `reason` is written when the strap data fails the quality gate. Requires HRV logging to be enabled on the head unit (e.g. Garmin Edge: *System → Data Recording → Log HRV*) and a chest strap that transmits R-R intervals. Streams are fetched once per ride with a type filter and shared between the W'bal and DFA a1 analyses.
 Activities in the exported list are sorted by date/time with the newest activity first.
@@ -653,9 +699,15 @@ Output: `data/processed/planned_workouts_{monday}.json`
 ### `prepare_week_for_coach.py`
 
 Runs all scripts in the correct order:
-`get_activities.py` → `get_metrics.py` → `get_training_plan.py` → `prepare_activities_for_coach.py` → `prepare_planned_workouts_for_coach.py` → `fueling_analysis.py` → `analyze_week.py`
+`get_activities.py` → `get_run_history.py` → `get_metrics.py` → `get_training_plan.py` → `prepare_activities_for_coach.py` → `prepare_planned_workouts_for_coach.py` → `fueling_analysis.py` → `analyze_week.py`
 
-Aborts immediately if any script fails. During consolidation it computes
+Aborts immediately if any script fails. During consolidation it adds
+`run_status_before` (`established`, `building`, or `returning`) to every
+exported run from the run history file, using the same annotation that
+`analyze_week.py` applies to the raw activities, and `run_load`,
+`run_sessions`, and `run_time_hours` to every `training_load_history` entry;
+the raw run history is not
+exported. It also computes
 `week_summary.training_readiness` for today's or the next session. The object
 contains `status`, `score`, `confidence`, `recommendation`, reasons, safety
 vetoes, and the contribution of every available input signal. Missing optional
@@ -704,7 +756,7 @@ when the request says `Strength phase for this plan: none` or the athlete says
 so in chat.
 Planned events are fetched through Sunday of the current week, including the
 full ISO week containing the history start. The raw history remains internal.
-Week-data schema version is 1.6.3.
+Week-data schema version is 1.7.0.
 The local and hosted MCP `prepare_week_data` tools use the same derivation.
 Set `STRENGTH_HISTORY_WEEKS` to change the default history window, including
 the window used for the untagged count. In the coach activity payload, `is_hard_session` is true for
@@ -779,7 +831,7 @@ Output: table or JSON to stdout
 
 Fetches the athlete's currently active training plan from intervals.icu (if one is assigned). Exports active phase(s), current and next-week TSS or time targets, upcoming race events with their `RACE_A`/`RACE_B`/`RACE_C` priority, and day-level constraints (e.g. Sick/Travel/Unavailable) derived from calendar NOTE and availability markers. For NOTE events, explicit `training_availability` values (for example `LIMITED`) take precedence over label keyword inference. If a constrained day has a max duration in intervals.icu, it is exported as `day_constraints[].max_training_time_hours`.
 
-The consolidated coach input also includes a top-level `training_load_history` array for the last four completed calendar weeks. Each entry contains `week_starting`, the Ride `weekly_load_target` when available, server-aggregated Ride `total_training_load`, and `achievement_pct`. The current week is excluded because its target and actual load already belong to `week_summary`. Historical load is queried directly from the intervals.icu athlete-summary API and does not depend on older local export files.
+The consolidated coach input also includes a top-level `training_load_history` array for the last four completed calendar weeks. Each entry contains `week_starting`, the Ride `weekly_load_target` when available, server-aggregated Ride `total_training_load`, and `achievement_pct`. The current week is excluded because its target and actual load already belong to `week_summary`. Historical load is queried directly from the intervals.icu athlete-summary API and does not depend on older local export files. During consolidation every entry additionally receives `run_load`, `run_sessions`, and `run_time_hours` for that ISO week, computed from the run history file of `get_run_history.py` without another API request (`0` / `0` / `0.0` for weeks without runs; omitted when no history file exists). `total_training_load`, `weekly_load_target`, and `achievement_pct` stay Ride-only, because the weekly target is a Ride target and runs must never fill it.
 
 ```bash
 python scripts/get_training_plan.py
@@ -1049,6 +1101,14 @@ A standalone, blog-ready guide to using the curated intervals.icu dataset with a
 > **Language:** English
 
 A blog-ready explanation of the Training Readiness traffic light, including its five input domains, scoring thresholds, hard-session definition, safety overrides, confidence levels, worked example, output structure, and limitations.
+
+---
+
+### [`docs/running.md`](docs/running.md)
+
+> **Language:** English
+
+Single reference for the deterministic running status: why it exists, the run history source, the rolling 7-day windows, the rules and thresholds for `established`, `building`, and `returning`, the status before a run, the exported `week_summary.running` and `run_status_before` fields, the effect on hard sessions, configuration constants, and limitations.
 
 ---
 

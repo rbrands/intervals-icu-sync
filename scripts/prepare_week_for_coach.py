@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from analyze_week import _HARD_SESSION_ACTIVITY_TYPES, compute_days_since_last_hard_session
+from intervals_icu.running import add_weekly_run_totals, annotate_run_status_before
 from intervals_icu.training_readiness import annotate_hard_sessions, compute_training_readiness
 from intervals_icu.strength import (
     CANONICAL_STRENGTH_TAGS, STRENGTH_PHASE_BY_TAG, STRENGTH_PHASE_MAX_SESSIONS,
@@ -243,6 +244,32 @@ def annotate_strength_phases(activities: list[dict], strength_history: list[dict
                 )
         annotated.append(entry)
     return annotated
+
+
+def run_history_file(processed_dir: Path, today: date) -> Path:
+    """Path of the intermediate run history written by get_run_history.py."""
+    return processed_dir / f"run_history_{today.isoformat()}.json"
+
+
+def annotate_run_status(activities: list[dict], run_history: object) -> list[dict]:
+    """Add run_status_before to exported runs; unchanged without a run history.
+
+    analyze_week.py applies the same annotation to the raw activities.
+    """
+    if not isinstance(run_history, list):
+        return activities
+    return annotate_run_status_before(activities, run_history)
+
+
+def add_run_load_history(load_history: list[dict], run_history: object) -> list[dict]:
+    """Add run_load, run_sessions and run_time_hours to training_load_history entries.
+
+    The Ride-only total_training_load, weekly_load_target and achievement_pct
+    stay untouched. Unchanged without a run history.
+    """
+    if not isinstance(run_history, list):
+        return load_history
+    return add_weekly_run_totals(load_history, run_history)
 
 
 def _update_hard_session_recency(week_summary: dict, activities: list[dict], as_of: date) -> None:
@@ -603,6 +630,7 @@ def consolidate() -> None:
     week_data = _load_json(PROCESSED_DIR / f"week_summary_{monday_str}.json")
     plan_data = _load_json(PROCESSED_DIR / f"training_plan_{today.isoformat()}.json")
     planned_workouts_data = _load_json(PROCESSED_DIR / f"planned_workouts_{monday_str}.json")
+    run_history = _load_json(run_history_file(PROCESSED_DIR, today))
 
     # Keep readiness metrics in week_summary only (no duplication in metrics).
     ctl = None
@@ -638,6 +666,7 @@ def consolidate() -> None:
         fueling_data if isinstance(fueling_data, dict) else None,
     )
     activities = annotate_strength_phases(activities, strength_history)
+    activities = annotate_run_status(activities, run_history)
     _update_hard_session_recency(week_data, activities, date.today())
     week_data["training_readiness"] = compute_training_readiness(metrics, week_data)
     activities = annotate_hard_sessions(activities, current_ctl=week_data.get("ctl"))
@@ -649,9 +678,12 @@ def consolidate() -> None:
         "current_date": date.today().isoformat(),
         "metrics": metrics,
         "week_summary": week_data,
-        "training_load_history": merge_training_load_history(
-            plan_data.get("training_load_history") if isinstance(plan_data, dict) else [],
-            readiness_history if isinstance(readiness_history, list) else [],
+        "training_load_history": add_run_load_history(
+            merge_training_load_history(
+                plan_data.get("training_load_history") if isinstance(plan_data, dict) else [],
+                readiness_history if isinstance(readiness_history, list) else [],
+            ),
+            run_history,
         ),
         "activities": activities,
         "fueling_analysis": fueling_data,
@@ -665,9 +697,10 @@ def consolidate() -> None:
 
 def main() -> None:
     run("get_activities.py")
+    lookback_env = {"LOOKBACK_DAYS": str(_lookback_days())}
+    run("get_run_history.py", extra_env=lookback_env)
     run("get_metrics.py")
     run("get_training_plan.py")
-    lookback_env = {"LOOKBACK_DAYS": str(_lookback_days())}
     run("prepare_activities_for_coach.py", extra_env=lookback_env)
     run("prepare_planned_workouts_for_coach.py")
     run("fueling_analysis.py", extra_env=lookback_env)

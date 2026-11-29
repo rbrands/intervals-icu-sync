@@ -319,6 +319,42 @@
           "default": null,
           "title": "Is Hard Session"
         },
+        "hard_session_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "intensity",
+                "rpe",
+                "load",
+                "strength_maximum",
+                "returning_run"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hard Session Reason"
+        },
+        "run_status_before": {
+          "anyOf": [
+            {
+              "enum": [
+                "established",
+                "building",
+                "returning"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Status Before"
+        },
         "z1_z2_pct": {
           "anyOf": [
             {
@@ -559,6 +595,101 @@
             }
           ],
           "default": null
+        },
+        "distance_km": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Distance Km"
+        },
+        "elevation_gain_m": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Elevation Gain M"
+        },
+        "avg_pace_per_km": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Avg Pace Per Km"
+        },
+        "gap_per_km": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gap Per Km"
+        },
+        "threshold_pace_per_km": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold Pace Per Km"
+        },
+        "gap_intensity_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gap Intensity Pct"
+        },
+        "load_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "pace",
+                "hr",
+                "power"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Load Source"
         },
         "fueling": {
           "anyOf": [
@@ -1813,6 +1944,17 @@
           "default": null,
           "title": "Max Hr"
         },
+        "run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "weight": {
           "anyOf": [
             {
@@ -2481,6 +2623,171 @@
       "title": "RaceEvent",
       "type": "object"
     },
+    "RunSettings": {
+      "additionalProperties": true,
+      "properties": {
+        "lthr": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lthr"
+        },
+        "max_hr": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Hr"
+        },
+        "hr_zones_bpm": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hr Zones Bpm"
+        },
+        "threshold_pace_per_km": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold Pace Per Km"
+        }
+      },
+      "title": "RunSettings",
+      "type": "object"
+    },
+    "RunningSummary": {
+      "additionalProperties": true,
+      "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "established",
+                "building",
+                "returning"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "status_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status Reason"
+        },
+        "days_since_last_run": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Days Since Last Run"
+        },
+        "runs_per_7d_last_6": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 6,
+              "minItems": 6,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Runs Per 7D Last 6"
+        },
+        "run_minutes_per_7d_last_6": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 6,
+              "minItems": 6,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Minutes Per 7D Last 6"
+        },
+        "longest_run_minutes_last_28d": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Longest Run Minutes Last 28D"
+        }
+      },
+      "title": "RunningSummary",
+      "type": "object"
+    },
     "StrengthSummary": {
       "additionalProperties": true,
       "properties": {
@@ -2864,6 +3171,48 @@
           ],
           "default": null,
           "title": "Form Percent Display"
+        },
+        "run_load": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Load"
+        },
+        "run_sessions": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Sessions"
+        },
+        "run_time_hours": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Time Hours"
         }
       },
       "required": [
@@ -3739,6 +4088,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/TrainingReadiness"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "running": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunningSummary"
             },
             {
               "type": "null"

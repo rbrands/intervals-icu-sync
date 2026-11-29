@@ -13,7 +13,7 @@ Discipline: Gravel Race
 4. VO2max / start block (the selection in the first hour)
 
 ## Weekly Emphasis
-- athletes 50+: the hard-session cap in decision-process.md (2 hard cycling sessions per week) overrides the mandatory list below
+- athletes 50+: the hard-session cap in decision-process.md (2 hard endurance sessions per week, rides and runs) overrides the mandatory list below
 - mandatory: 1 long ride (3–5 h), 1 threshold session
 - secondary: 1 VO2max session OR 1 gravel start simulation (alternating
   weeks); 1 Z2 ride 1.5–2.5 h with a skills block

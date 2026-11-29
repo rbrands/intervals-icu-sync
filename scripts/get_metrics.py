@@ -11,6 +11,7 @@ from typing import Literal
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from intervals_icu.config import API_KEY, ATHLETE_ID
+from intervals_icu.pace import finite_number, pace_per_km
 import requests
 
 BASE_URL = "https://intervals.icu/api/v1"
@@ -60,23 +61,64 @@ def _power_zones_pct(value: object) -> list[float] | None:
     return zones or None
 
 
+def _sport_settings(data: dict, activity_type: str) -> dict | None:
+    """Return the first sportSettings entry whose types contain activity_type."""
+    sport_settings = data.get("sportSettings")
+    if not isinstance(sport_settings, list):
+        return None
+    for settings in sport_settings:
+        if not isinstance(settings, dict):
+            continue
+        types = settings.get("types")
+        if isinstance(types, list) and activity_type in types:
+            return settings
+    return None
+
+
+def _bpm(value: object) -> int | float | None:
+    """Return a heart rate in bpm, or None when it is not a positive number."""
+    number = finite_number(value)
+    if number is None or number <= 0:
+        return None
+    return int(number) if number.is_integer() else round(number, 1)
+
+
+def _hr_zones_bpm(value: object) -> list[int | float] | None:
+    """Return the configured HR zone upper bounds (bpm), or None if unset."""
+    if not isinstance(value, list):
+        return None
+    zones: list[int | float] = []
+    for raw_bound in value:
+        bound = _bpm(raw_bound)
+        if bound is None:
+            break
+        zones.append(bound)
+    return zones or None
+
+
+def _run_settings(settings: dict | None) -> dict | None:
+    """Run thresholds from the athlete's Run sport settings; None without an entry."""
+    if settings is None:
+        return None
+    return {
+        "lthr": _bpm(settings.get("lthr")),
+        "max_hr": _bpm(settings.get("max_hr")),
+        "hr_zones_bpm": _hr_zones_bpm(settings.get("hr_zones")),
+        "threshold_pace_per_km": pace_per_km(settings.get("threshold_pace")),
+    }
+
+
 def fetch_athlete_info() -> tuple[dict, bool]:
     r = requests.get(f"{BASE_URL}/athlete/{ATHLETE_ID}", auth=("API_KEY", API_KEY), timeout=10)
     r.raise_for_status()
     data = r.json()
     weight_pref_lb = bool(data.get("weight_pref_lb"))
-    ride_settings = next(
-        (
-            settings
-            for settings in (data.get("sportSettings") or [])
-            if "Ride" in (settings.get("types") or [])
-        ),
-        {},
-    )
+    ride_settings = _sport_settings(data, "Ride") or {}
     result = {
         "ftp": ride_settings.get("ftp"),
         "w_prime": ride_settings.get("w_prime"),
         "power_zones_pct": _power_zones_pct(ride_settings.get("power_zones")),
+        "run": _run_settings(_sport_settings(data, "Run")),
         "weight": _weight_to_kg(data.get("icu_weight"), weight_pref_lb),
     }
     dob_str = data.get("icu_date_of_birth")

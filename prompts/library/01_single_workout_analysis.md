@@ -14,5 +14,6 @@ Answer the following questions:
 3. What does the fueling tell us — carbs per hour relative to intensity?
 4. What is the effect of this session on CTL, ATL, and form?
 5. What do I take away for the next 48–72 hours (recovery, next session)?
+6. Only if the session is a run: running status before it (`run_status_before`), whether it was a hard run and why (`hard_session_reason`), and how it fits the run load trend in `week_summary.running`; skip this point for rides.
 
 Keep the response structured and focused on the essentials.

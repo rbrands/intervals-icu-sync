@@ -10,6 +10,8 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "src"))
 
+from intervals_icu.activity_types import RUN_ACTIVITY_TYPES as _RUN_ACTIVITY_TYPES
+from intervals_icu.running import annotate_run_status_before, build_running_summary
 from intervals_icu.training_readiness import is_hard_session
 
 _DEFAULT_RAW_DIR = _ROOT / "data" / "raw"
@@ -126,6 +128,21 @@ def load_coach_activities(monday: date) -> list[dict]:
     return [a for a in (activities or []) if isinstance(a, dict)]
 
 
+def load_run_history() -> list[dict] | None:
+    """Load today's run history written by get_run_history.py.
+
+    Returns None when the file is missing, so an unknown history is never
+    reported as "no runs".
+    """
+    path = OUTPUT_DIR / f"run_history_{date.today().isoformat()}.json"
+    if not path.exists():
+        return None
+    rows = json.loads(path.read_text())
+    if not isinstance(rows, list):
+        return None
+    return [row for row in rows if isinstance(row, dict)]
+
+
 def _current_week_range() -> tuple[date, date]:
     today = date.today()
     monday = today - timedelta(days=today.weekday())
@@ -164,7 +181,6 @@ _SUPPORTED_ACTIVITY_TYPES = {
 }
 
 _RIDE_ACTIVITY_TYPES = {"Ride", "VirtualRide", "MountainBikeRide", "GravelRide"}
-_RUN_ACTIVITY_TYPES = {"Run", "TrailRun", "VirtualRun"}
 _STRENGTH_ACTIVITY_TYPES = {"WeightTraining"}
 _RIDE_RUN_ACTIVITY_TYPES = _RIDE_ACTIVITY_TYPES | _RUN_ACTIVITY_TYPES
 _HARD_SESSION_ACTIVITY_TYPES = _RIDE_RUN_ACTIVITY_TYPES | _STRENGTH_ACTIVITY_TYPES
@@ -874,6 +890,11 @@ def main() -> None:
     monday, sunday = _current_week_range()
     print(f"Calendar week: {monday.isoformat()} – {sunday.isoformat()}")
     activities = load_data()
+    # The same annotation runs on the exported activities during consolidation,
+    # so hard-session recency and is_hard_session see identical run statuses.
+    run_history = load_run_history()
+    if run_history is not None:
+        activities = annotate_run_status_before(activities, run_history)
     lookback_activities = filter_lookback_activities(activities)
     week_activities = filter_activities(activities)
     ride_run_activities = [
@@ -897,6 +918,8 @@ def main() -> None:
         )
         if aerobic_threshold:
             form["aerobic_threshold_estimate"] = aerobic_threshold
+        if run_history is not None:
+            form["running"] = build_running_summary(run_history, date.today())
         if training_plan:
             save_json(form, None, monday, training_plan)
         else:
@@ -912,6 +935,8 @@ def main() -> None:
         metrics["aerobic_threshold_estimate"] = aerobic_threshold
     form = compute_form(athlete_metrics.get("ctl"), athlete_metrics.get("atl"))
     metrics.update(form)
+    if run_history is not None:
+        metrics["running"] = build_running_summary(run_history, date.today())
     fueling_form = (
         analyse_fueling_form(form["form_pct"], fueling_data, ride_run_activities, training_plan)
         if fueling_data and ride_run_activities

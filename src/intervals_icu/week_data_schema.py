@@ -75,6 +75,13 @@ class Vo2MaxClassification(_SchemaModel):
     delta_to_next: float | int | None = None
 
 
+class RunSettings(_SchemaModel):
+    lthr: float | int | None = None
+    max_hr: float | int | None = None
+    hr_zones_bpm: list[float | int] | None = None
+    threshold_pace_per_km: str | None = None
+
+
 class Metrics(_SchemaModel):
     date: str | None = None
     ftp: float | int | None = None
@@ -88,6 +95,7 @@ class Metrics(_SchemaModel):
     rolling_p_max: float | int | None = None
     lthr: float | int | None = None
     max_hr: float | int | None = None
+    run: RunSettings | None = None
     weight: float | int | None = None
     age: int | None = None
     sex: str | None = None
@@ -189,6 +197,20 @@ class StrengthSummary(_SchemaModel):
     phase_reason_next_week: StrengthPhaseReason | None = None
 
 
+RunStatus = Literal["established", "building", "returning"]
+
+
+class RunningSummary(_SchemaModel):
+    status: RunStatus | None = None
+    status_reason: str | None = None
+    days_since_last_run: int | None = None
+    runs_per_7d_last_6: list[int] | None = Field(default=None, min_length=6, max_length=6)
+    run_minutes_per_7d_last_6: list[int] | None = Field(
+        default=None, min_length=6, max_length=6
+    )
+    longest_run_minutes_last_28d: int | None = None
+
+
 class WeekSummary(_SchemaModel):
     week_starting: str | None = None
     current_date: str | None = None
@@ -222,6 +244,7 @@ class WeekSummary(_SchemaModel):
     form_percent_display: float | int | None = None
     form_zone: str | None = None
     training_readiness: TrainingReadiness | None = None
+    running: RunningSummary | None = None
     strength: StrengthSummary | None = None
     fueling_form_analysis: FuelingFormAnalysis | None = None
     training_plan: list[TrainingPlanEntry] | None = None
@@ -298,6 +321,10 @@ class Activity(_SchemaModel):
     training_distribution: str | None = None
     training_distribution_reason: str | None = None
     is_hard_session: bool | None = None
+    hard_session_reason: (
+        Literal["intensity", "rpe", "load", "strength_maximum", "returning_run"] | None
+    ) = None
+    run_status_before: RunStatus | None = None
     z1_z2_pct: float | int | None = None
     z3_z4_pct: float | int | None = None
     z5_plus_pct: float | int | None = None
@@ -315,6 +342,13 @@ class Activity(_SchemaModel):
     tags: list[str] | None = None
     notes: str | None = None
     weather: Weather | None = None
+    distance_km: float | int | None = None
+    elevation_gain_m: int | None = None
+    avg_pace_per_km: str | None = None
+    gap_per_km: str | None = None
+    threshold_pace_per_km: str | None = None
+    gap_intensity_pct: float | int | None = None
+    load_source: Literal["pace", "hr", "power"] | None = None
     fueling: FuelingDetail | None = None
     power_curve: dict[str, float | int] | None = None
     wbal_summary: ActivityWbalSummary | None = None
@@ -390,6 +424,9 @@ class TrainingLoadHistoryEntry(_SchemaModel):
     form_absolute: float | int | None = None
     form_pct: float | int | None = None
     form_percent_display: float | int | None = None
+    run_load: float | int | None = None
+    run_sessions: int | None = None
+    run_time_hours: float | int | None = None
 
 
 class WeekData(_SchemaModel):

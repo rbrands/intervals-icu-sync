@@ -69,13 +69,15 @@ Recovery demand depends strongly on how recently the athlete completed meaningfu
 
 ### What Counts as a Hard Session?
 
-A ride counts as hard under any of these rules:
+A ride or run counts as hard under any of these rules:
 
 - Any non-WeightTraining activity with TSS at least 2.5 x current CTL (when CTL > 0)
 - Any non-WeightTraining activity with RPE >= 7
 - `HIIT`, regardless of TSS
 - `Polarized`, regardless of TSS
-- `Threshold` with at least 50 TSS or RPE >= 7
+- Ride: `Threshold` with at least 50 TSS or RPE >= 7
+- Run (`Run`, `TrailRun`, `VirtualRun`): `Threshold`, regardless of TSS
+- Run with `run_status_before` = `returning` (the athlete is returning to running), regardless of distribution, TSS, and RPE
 
 The CTL-relative threshold is:
 
@@ -84,7 +86,39 @@ Hard by load: `TSS >= 2.5 x current CTL` (when CTL > 0).
 This incorporates the hard/key-session band from the relative-load table. The
 moderate and easy bands do not reset hard-session recency by themselves.
 
-The extra requirement for Threshold sessions prevents short, easy rides with incidental time in zones 3 and 4 from resetting hard-session recency. HIIT and Polarized sessions do not use a TSS floor because a short VO2max workout can create substantial recovery demand despite a modest total training load.
+The extra requirement for Threshold rides prevents short, easy rides with incidental time in zones 3 and 4 from resetting hard-session recency. HIIT and Polarized sessions do not use a TSS floor because a short VO2max workout can create substantial recovery demand despite a modest total training load.
+
+### Why Runs Have No Load Gate
+
+The 50 TSS floor is calibrated for rides and does not apply to runs, for two reasons:
+
+- **Run loads are lower for the same recovery cost.** Running is weight-bearing and eccentric, so a 45-minute interval run stresses muscles and tendons far more than its training load suggests. For athletes without a run threshold pace the load is also estimated from heart rate, which keeps it low for short sessions.
+- **Heart-rate zones under-read short running intervals.** Heart rate lags behind the effort, so 400 m repetitions spend much of their time in zones 3 and 4 and little in zone 5. Such a session is classified as `Threshold` rather than `HIIT` although it was run well above threshold.
+
+A run with a `Threshold`, `HIIT`, or `Polarized` distribution is therefore always hard. Easy runs keep a `Base` or `Pyramidal` distribution and stay not hard, including runs with auto-lap intervals, unless the CTL-relative load rule, RPE >= 7, or the returning-run rule below applies. The rule is identical for `activities[].is_hard_session` and `week_summary.days_since_last_hard_session`.
+
+### Why a Session Is Hard: `hard_session_reason`
+
+Every exported activity carries `hard_session_reason` next to `is_hard_session`. Both come from the same function (`hard_session_reason()` in `src/intervals_icu/training_readiness.py`); `is_hard_session` is true exactly when a reason exists, so the two fields cannot disagree.
+
+| Value | Rule that made the session hard |
+|---|---|
+| `intensity` | Distribution rule: `HIIT` or `Polarized`, a `Threshold` ride with at least 50 TSS, or a `Threshold` run |
+| `rpe` | RPE >= 7 |
+| `load` | TSS >= 2.5 x current CTL (when CTL > 0) |
+| `strength_maximum` | `WeightTraining` in the `maximum` strength phase |
+| `returning_run` | A run whose `run_status_before` is `returning` and that no other rule made hard |
+| null | The session is not hard |
+
+When several rules apply, the first of `intensity`, `rpe`, `load`, `returning_run` is reported. A returning runner who runs intervals therefore gets `intensity`, and a `Threshold` ride below 50 TSS that is hard only through its RPE gets `rpe`.
+
+The reason lets the coach treat the two kinds of hard runs differently without deriving anything itself: a run that is hard through intensity, RPE, or load counts toward the weekly hard-session cap for athletes 50+, while a `returning_run` stays hard for day spacing and readiness only (see `coach-logic/decision-process.md`, *Hard-session cap*).
+
+### Returning Runs
+
+A cyclist's first runs after a break cause a high muscular and tendon load at a low training load: the aerobic system is trained, the legs are not. An easy run therefore counts as hard when the athlete went into it with the running status `returning`, that is, as a first run or without a recent running routine. Once the status before a run is `building` or `established`, easy runs follow the normal rules again.
+
+The status is computed in code from a separate run history and exported as `activities[].run_status_before`; the rules and thresholds are in [`running.md`](running.md). The same annotation is applied to the raw activities used for `week_summary.days_since_last_hard_session` and to the exported activities that receive `is_hard_session`, so both see the same status for the same run. A returning run therefore also resets hard-session recency: it forces red on the same day and caps readiness at yellow on the next day.
 
 ## 3. Heart-Rate Variability
 

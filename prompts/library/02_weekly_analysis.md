@@ -40,6 +40,9 @@ Summarize and assess:
   working assumption, not a finding. Do not mention tagging; tagging gaps are
   reported by the data quality check, not by the analysis.
 
+**Running**
+- Only when `week_summary.running` is not null: running status, hard runs with their `hard_session_reason`, and the run load trend (`runs_per_7d_last_6`, `run_minutes_per_7d_last_6`); otherwise say nothing about running.
+
 **Fueling**
 - Average carb intake per hour
 - Critical sessions with insufficient fueling

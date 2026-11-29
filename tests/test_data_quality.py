@@ -461,6 +461,171 @@ class DataQualityTests(unittest.TestCase):
         self.assertIn("10-20% (inclusive)", prompt)
 
 
+RUN_SETTINGS_FIX = (
+    "Set a run threshold heart rate in the intervals.icu Run sport settings. "
+    "Starting point: cycling threshold heart rate plus about 5-10 bpm, or the "
+    "lactate threshold estimate from your watch; refine it after a few weeks of "
+    "regular running."
+)
+
+
+def runner_data(run_lthr=169, cycling_lthr=166, threshold_pace="4:10"):
+    """Complete data plus one run in the lookback window and run sport settings."""
+    data = complete_data()
+    data["activities"].append(
+        {"date": "2026-10-10", "type": "Run", "rpe": 3, "carbs_ingested_g": 0}
+    )
+    data["metrics"]["lthr"] = cycling_lthr
+    data["metrics"]["run"] = {
+        "lthr": run_lthr,
+        "max_hr": 186,
+        "hr_zones_bpm": [142, 151, 159, 168, 173, 178, 186],
+        "threshold_pace_per_km": threshold_pace,
+    }
+    data["week_summary"]["running"] = {
+        "status": "building",
+        "status_reason": "Runs in 2 of the last 4 weeks.",
+        "days_since_last_run": 1,
+        "runs_per_7d_last_6": [0, 0, 0, 0, 1, 1],
+        "run_minutes_per_7d_last_6": [0, 0, 0, 0, 62, 44],
+        "longest_run_minutes_last_28d": 62,
+    }
+    return data
+
+
+def areas(report):
+    return [check["area"] for check in report["checks"]]
+
+
+class RunSettingsQualityTests(unittest.TestCase):
+    def test_athlete_without_runs_gets_no_run_settings_check(self):
+        for running in ("absent", None):
+            with self.subTest(running=running):
+                data = complete_data()
+                data["metrics"]["run"] = None
+                if running != "absent":
+                    data["week_summary"]["running"] = running
+                report = check_athlete_data(data)
+
+                self.assertNotIn("run_settings", areas(report))
+                self.assertEqual(len(report["checks"]), 8)
+                self.assertEqual(report["overall"], "Good")
+                self.assertNotIn("Run settings", report["report_text"])
+
+    def test_last_run_older_than_28_days_gets_no_run_settings_check(self):
+        data = complete_data()
+        data["metrics"]["run"] = None
+        data["week_summary"]["running"] = {
+            "status": "returning", "runs_per_7d_last_6": [2, 1, 0, 0, 0, 0],
+        }
+
+        report = check_athlete_data(data)
+
+        self.assertNotIn("run_settings", areas(report))
+        self.assertEqual(report["overall"], "Good")
+
+    def test_run_outside_lookback_but_within_28_days_emits_check(self):
+        data = complete_data()
+        data["metrics"]["run"] = None
+        data["week_summary"]["running"] = {
+            "status": "returning", "runs_per_7d_last_6": [0, 0, 1, 0, 0, 0],
+        }
+
+        check = area(check_athlete_data(data), "run_settings")
+
+        self.assertEqual(check["status"], "Warning")
+        self.assertEqual(check["evidence"]["runs_last_28d"], 1)
+
+    def test_run_in_lookback_emits_check_without_running_block(self):
+        for run_type in ("Run", "TrailRun", "VirtualRun"):
+            with self.subTest(run_type=run_type):
+                data = complete_data()
+                data["activities"].append(
+                    {"date": "2026-10-10", "type": run_type, "rpe": 3, "carbs_ingested_g": 0}
+                )
+                self.assertIn("run_settings", areas(check_athlete_data(data)))
+
+        ride_only = complete_data()
+        ride_only["activities"].append(
+            {"date": "2026-10-10", "type": "Ride", "rpe": 3, "carbs_ingested_g": 0}
+        )
+        self.assertNotIn("run_settings", areas(check_athlete_data(ride_only)))
+
+    def test_missing_run_threshold_heart_rate_is_a_warning_with_the_fix_text(self):
+        cases = {
+            "no run settings": lambda metrics: metrics.update(run=None),
+            "run key absent": lambda metrics: metrics.pop("run"),
+            "lthr null": lambda metrics: metrics["run"].update(lthr=None),
+            "lthr zero": lambda metrics: metrics["run"].update(lthr=0),
+            "lthr negative": lambda metrics: metrics["run"].update(lthr=-5),
+        }
+        for label, change in cases.items():
+            with self.subTest(label):
+                data = runner_data()
+                change(data["metrics"])
+                report = check_athlete_data(data)
+                check = area(report, "run_settings")
+
+                self.assertEqual(check["status"], "Warning")
+                self.assertIn(
+                    "run heart rate zones and run load fall back to unsuitable values",
+                    check["explanation"],
+                )
+                self.assertIn(RUN_SETTINGS_FIX, check["explanation"])
+                self.assertEqual(report["suggested_fix"], RUN_SETTINGS_FIX)
+                self.assertEqual((report["overall"], report["non_ok_count"]), ("Partial", 1))
+                self.assertEqual(len(report["checks"]), 9)
+                self.assertIn("Run settings: Warning", report["report_text"])
+
+    def test_distinct_run_threshold_heart_rate_is_ok_without_hint(self):
+        report = check_athlete_data(runner_data(run_lthr=169, cycling_lthr=166))
+        check = area(report, "run_settings")
+
+        self.assertEqual(check["status"], "OK")
+        self.assertEqual(check["explanation"], "A run threshold heart rate is set.")
+        self.assertEqual(
+            check["evidence"], {"run_lthr": 169, "cycling_lthr": 166, "runs_last_28d": 2},
+        )
+        self.assertEqual(areas(report)[-1], "run_settings")
+        self.assertEqual(report["overall"], "Good")
+        self.assertEqual(report["suggested_fix"], "No data-quality fix is required.")
+        self.assertEqual(len(report["report_text"].splitlines()), 10)
+
+    def test_run_threshold_equal_to_cycling_threshold_is_ok_with_hint(self):
+        report = check_athlete_data(runner_data(run_lthr=166, cycling_lthr=166))
+        check = area(report, "run_settings")
+
+        self.assertEqual(check["status"], "OK")
+        self.assertIn("usually mean the cycling value was copied", check["explanation"])
+        self.assertIn("typically a few beats higher", check["explanation"])
+        self.assertEqual(report["overall"], "Good")
+
+        without_cycling = area(
+            check_athlete_data(runner_data(run_lthr=166, cycling_lthr=None)), "run_settings",
+        )
+        self.assertEqual(without_cycling["explanation"], "A run threshold heart rate is set.")
+
+    def test_threshold_pace_never_changes_status_and_is_not_mentioned(self):
+        for run_lthr, expected in ((169, "OK"), (None, "Warning")):
+            for threshold_pace in (None, "4:10"):
+                with self.subTest(run_lthr=run_lthr, threshold_pace=threshold_pace):
+                    data = runner_data(run_lthr=run_lthr, threshold_pace=threshold_pace)
+                    check = area(check_athlete_data(data), "run_settings")
+
+                    self.assertEqual(check["status"], expected)
+                    self.assertNotIn("pace", check["explanation"].lower())
+                    self.assertNotIn("threshold_pace_per_km", check["evidence"])
+
+    def test_run_settings_warning_ranks_after_missing_areas_in_suggested_fix(self):
+        data = runner_data(run_lthr=None)
+        data["training_load_history"] = []
+
+        report = check_athlete_data(data)
+
+        self.assertIn("weekly load targets", report["suggested_fix"])
+        self.assertEqual(area(report, "run_settings")["status"], "Warning")
+
+
 class DataQualityMcpTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -9,11 +9,13 @@ from typing import Any, Literal, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator
 
+from .activity_types import RUN_ACTIVITY_TYPES
 from .strength import CANONICAL_STRENGTH_TAGS, STRENGTH_ADAPTATION_TAG
 
 
 Status = Literal["OK", "Warning", "Missing"]
 STRENGTH_TYPE = "WeightTraining"
+RUN_SETTINGS_WINDOW_DAYS = 28
 Number = int | float
 
 
@@ -30,12 +32,18 @@ class _Profile(_InputModel):
     period_days: int | None = None
 
 
+class _RunSettings(_InputModel):
+    lthr: Number | None = None
+
+
 class _Metrics(_InputModel):
     ftp: Number | None = None
     rolling_ftp: Number | None = None
     eftp: Number | None = None
     w_prime: Number | None = None
     rolling_w_prime: Number | None = None
+    lthr: Number | None = None
+    run: _RunSettings | None = None
     resting_hr: Number | None = None
     hrv: Number | None = None
     sleep_secs: Number | None = None
@@ -67,9 +75,14 @@ class _Strength(_InputModel):
     tagging_reminder_needed: bool | None = None
 
 
+class _Running(_InputModel):
+    runs_per_7d_last_6: list[int] | None = None
+
+
 class _Summary(_InputModel):
     training_plan: list[_PlanEntry] | None = None
     strength: _Strength | None = None
+    running: _Running | None = None
 
 
 class _Activity(_InputModel):
@@ -193,6 +206,7 @@ _LABELS = {
     "activity_feedback": "Activity feedback tracking",
     "load_target_history": "Load target history",
     "strength_untagged": "Strength tagging",
+    "run_settings": "Run settings",
 }
 
 _STRENGTH_UNRESOLVED_FIX = (
@@ -204,6 +218,12 @@ _FIXES = {
     "wellness_tracking": "Connect a wellness tracker or record recovery signals.",
     "ftp_consistency": "Verify the configured FTP and the availability of its comparison estimates.",
     "w_prime_consistency": "Verify the configured W' and the availability of its rolling estimate.",
+    "run_settings": (
+        "Set a run threshold heart rate in the intervals.icu Run sport settings. "
+        "Starting point: cycling threshold heart rate plus about 5-10 bpm, or the "
+        "lactate threshold estimate from your watch; refine it after a few weeks of "
+        "regular running."
+    ),
     "activity_feedback": "Record RPE and carbohydrate intake for recent ride and run activities.",
     "recent_activity_density": "Check that recent activities are synced and included in the export.",
     "load_target_history": "Add weekly load targets to the season plan for historical comparisons.",
@@ -276,6 +296,49 @@ def _strength_untagged(
         tagging_reminder_needed=needed, untagged_activities=untagged if needed else [],
         suggested_tag=suggested_tag, current_phase=phase,
         window_start=window_start.isoformat(), window_end=today.isoformat(),
+    )
+
+
+def _run_settings(
+    metrics: _Metrics,
+    running: _Running | None,
+    lookback_activities: list[_Activity],
+    today: date,
+) -> QualityCheck | None:
+    """Check the run threshold heart rate; None when the athlete has no recent run."""
+    window_start = today - timedelta(days=RUN_SETTINGS_WINDOW_DAYS - 1)
+    exported_runs = sum(
+        activity.type in RUN_ACTIVITY_TYPES
+        and date.fromisoformat(activity.date) >= window_start
+        for activity in lookback_activities
+    )
+    recent_windows = (
+        (running.runs_per_7d_last_6 or [])[-(RUN_SETTINGS_WINDOW_DAYS // 7):] if running else []
+    )
+    runs_last_28d = max(exported_runs, sum(count for count in recent_windows if count > 0))
+    if not runs_last_28d:
+        return None
+
+    run_lthr = metrics.run.lthr if metrics.run else None
+    cycling_lthr = metrics.lthr
+    if run_lthr is None or run_lthr <= 0:
+        status: Status = "Warning"
+        explanation = (
+            "No run threshold heart rate is set; run heart rate zones and run load "
+            "fall back to unsuitable values. " + _FIXES["run_settings"]
+        )
+    else:
+        status = "OK"
+        explanation = "A run threshold heart rate is set."
+        if cycling_lthr is not None and run_lthr == cycling_lthr:
+            explanation += (
+                " It equals the cycling threshold heart rate; identical values usually "
+                "mean the cycling value was copied, and run threshold heart rate is "
+                "typically a few beats higher."
+            )
+    return _check(
+        "run_settings", status, explanation,
+        run_lthr=run_lthr, cycling_lthr=cycling_lthr, runs_last_28d=runs_last_28d,
     )
 
 
@@ -420,6 +483,12 @@ def check_athlete_data(athlete_data: dict[str, Any]) -> QualityReport:
         data.week_summary.strength if data.week_summary else None,
         data.activities or [], current_week - timedelta(days=7), today,
     ))
+    # Only athletes with a recent run get this area; cyclists see no extra row.
+    run_settings = _run_settings(
+        metrics, data.week_summary.running if data.week_summary else None, activities, today,
+    )
+    if run_settings is not None:
+        checks.append(run_settings)
     non_ok = [check for check in checks if check["status"] != "OK"]
     overall: Literal["Good", "Partial", "Limited"] = (
         "Good" if not non_ok else "Partial" if len(non_ok) <= 2 else "Limited"

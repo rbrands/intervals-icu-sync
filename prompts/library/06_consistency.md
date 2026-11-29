@@ -5,7 +5,8 @@ and why it matters for future assessments and plans.
 If current-week data from prepare_week_data is already present in this chat and still relevant, reuse it and do not call prepare_week_data again.
 
 If check_athlete_data is available, pass the existing complete JSON as its
-athlete_data argument and use its eight checks and summary as authoritative.
+athlete_data argument and use its checks and summary as authoritative (eight
+areas, plus Run settings for athletes with a run in the last 28 days).
 Present the compact report in the requested response language without changing
 statuses or thresholds. Do not fetch again solely to run this check.
 If the tool is unavailable, apply the manual rules below.
@@ -96,6 +97,22 @@ Evaluate each area below. For each one, report a status (`OK`, `Warning`, or
   strength-<phase> tag so it counts toward the phase." Include both instructions
   for mixed findings. This is the only place tagging is mentioned.
 
+**Run settings**
+- Report this area ONLY when the athlete has a run (`Run`, `TrailRun`,
+  `VirtualRun`) in the last 28 days: an activity in the lookback window, or
+  any of the last four values of `week_summary.running.runs_per_7d_last_6`
+  above 0. Otherwise omit the area entirely and do not mention running.
+- `Warning` (never `Missing`) if `metrics.run` is null or `metrics.run.lthr`
+  is null or not positive. Impact: run heart rate zones and run load fall
+  back to unsuitable values. Fix: "Set a run threshold heart rate in the
+  intervals.icu Run sport settings. Starting point: cycling threshold heart
+  rate plus about 5-10 bpm, or the lactate threshold estimate from your
+  watch; refine it after a few weeks of regular running."
+- `OK` otherwise. If `metrics.run.lthr` equals the cycling `metrics.lthr`,
+  stay `OK` and add that identical values usually mean the cycling value was
+  copied and that run threshold heart rate is typically a few beats higher.
+- A missing `threshold_pace_per_km` is never a warning; do not mention it.
+
 **Summary**
 End with one line: overall data completeness as `Good` (all areas `OK`),
 `Partial` (only `Warning`/`Missing` areas, no more than two), or `Limited`
@@ -103,7 +120,8 @@ End with one line: overall data completeness as `Good` (all areas `OK`),
 which single fix would improve the data quality most (e.g. "connecting a
 wellness tracker" or "setting up a season plan in intervals.icu").
 Prioritize `Missing` over `Warning`, then season plan, wellness, FTP, W',
-activity feedback, activity density, historical targets, and strength tagging.
+run settings, activity feedback, activity density, historical targets, and
+strength tagging.
 If all areas are `OK`, state that no data-quality fix is required. The p20min
 context alone does not lower any status or overall completeness.
 

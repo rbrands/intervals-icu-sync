@@ -10,9 +10,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from intervals_icu.activity_types import RUN_ACTIVITY_TYPES as _RUN_ACTIVITY_TYPES
 from intervals_icu.client import get_activity_streams, get_activity_power_curve, get_activity_intervals
 from intervals_icu.config import API_KEY
 from intervals_icu.dfa_a1 import summarize_dfa_a1
+from intervals_icu.pace import finite_number as _finite_number, pace_per_km as _pace_per_km
 from intervals_icu.wbal import compute_wbal, summarize_wbal
 
 _DEFAULT_RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
@@ -385,8 +387,26 @@ _SUPPORTED_ACTIVITY_TYPES = {
     "WeightTraining",
 }
 
-_RUN_ACTIVITY_TYPES = {"Run", "TrailRun", "VirtualRun"}
 _STRENGTH_ACTIVITY_TYPES = {"WeightTraining"}
+
+# intervals.icu source keys for the run-specific export fields, in lookup
+# order. Distances and elevation are meters, speeds are meters per second.
+_RUN_SOURCE_KEYS: dict[str, tuple[str, ...]] = {
+    "distance": ("distance", "icu_distance"),
+    "elevation_gain": ("total_elevation_gain",),
+    "pace": ("pace", "average_speed"),
+    "gap": ("gap",),
+    "threshold_pace": ("threshold_pace",),
+    "moving_time": ("moving_time",),
+    "training_load": ("icu_training_load",),
+}
+# Exported load_source label -> intervals.icu per-model load key.
+_RUN_LOAD_SOURCE_KEYS: dict[str, tuple[str, ...]] = {
+    "pace": ("pace_load",),
+    "hr": ("hr_load",),
+    "power": ("power_load",),
+}
+_RUN_LOAD_MATCH_TOLERANCE = 1.0
 
 _POWER_METRIC_FIELDS = (
     "icu_average_watts",
@@ -617,6 +637,70 @@ def _optional_float(value: object) -> float | None:
         return None
 
 
+def _run_speed(activity: dict, field: str) -> float | None:
+    """Speed in m/s for a run source field, or None when it is not a usable pace."""
+    speed = _first_present(activity, _RUN_SOURCE_KEYS[field])
+    return _finite_number(speed) if _pace_per_km(speed) is not None else None
+
+
+def _run_load_source(activity: dict) -> str | None:
+    """Name the load model whose value intervals.icu used as training load."""
+    training_load = _finite_number(
+        _first_present(activity, _RUN_SOURCE_KEYS["training_load"])
+    )
+    if training_load is None:
+        return None
+    best_source = None
+    best_diff = None
+    for source, keys in _RUN_LOAD_SOURCE_KEYS.items():
+        load = _finite_number(_first_present(activity, keys))
+        if load is None:
+            continue
+        diff = abs(load - training_load)
+        if diff <= _RUN_LOAD_MATCH_TOLERANCE and (best_diff is None or diff < best_diff):
+            best_source, best_diff = source, diff
+    return best_source
+
+
+def _extract_run_fields(activity: dict) -> dict:
+    """Ready-to-read distance, pace and load-source fields for run activities."""
+    distance = _finite_number(_first_present(activity, _RUN_SOURCE_KEYS["distance"]))
+    if distance is not None and distance < 0:
+        distance = None
+    elevation_gain = _finite_number(
+        _first_present(activity, _RUN_SOURCE_KEYS["elevation_gain"])
+    )
+    if elevation_gain is not None and elevation_gain < 0:
+        elevation_gain = None
+
+    pace_speed = _run_speed(activity, "pace")
+    if pace_speed is None and distance is not None:
+        moving_time = _finite_number(
+            _first_present(activity, _RUN_SOURCE_KEYS["moving_time"])
+        )
+        if moving_time is not None and moving_time > 0:
+            computed_speed = distance / moving_time
+            if _pace_per_km(computed_speed) is not None:
+                pace_speed = computed_speed
+    gap_speed = _run_speed(activity, "gap")
+    threshold_speed = _run_speed(activity, "threshold_pace")
+    effort_speed = gap_speed if gap_speed is not None else pace_speed
+
+    return {
+        "distance_km": round(distance / 1000, 2) if distance is not None else None,
+        "elevation_gain_m": round(elevation_gain) if elevation_gain is not None else None,
+        "avg_pace_per_km": _pace_per_km(pace_speed),
+        "gap_per_km": _pace_per_km(gap_speed),
+        "threshold_pace_per_km": _pace_per_km(threshold_speed),
+        "gap_intensity_pct": (
+            round(effort_speed / threshold_speed * 100, 1)
+            if effort_speed is not None and threshold_speed is not None
+            else None
+        ),
+        "load_source": _run_load_source(activity),
+    }
+
+
 def extract_fields(
     activity: dict,
     wbal_summary: dict | None = None,
@@ -674,6 +758,8 @@ def extract_fields(
         "notes": activity.get("description") or None,
         "weather": _extract_weather(activity),
     }
+    if activity.get("type") in _RUN_ACTIVITY_TYPES:
+        result.update(_extract_run_fields(activity))
     if _should_include_decoupling(activity):
         decoupling_value = activity.get("decoupling")
         result["decoupling"] = decoupling_value

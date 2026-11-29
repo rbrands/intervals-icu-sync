@@ -32,6 +32,8 @@ prepare_week_for_coach = _load_module(
     "scripts/prepare_week_for_coach.py",
 )
 
+from intervals_icu import running  # src is on sys.path once the scripts are loaded
+
 
 class TrainingLoadHistoryTests(unittest.TestCase):
     def test_merges_weekly_readiness_into_load_history(self):
@@ -209,6 +211,153 @@ class TrainingLoadHistoryTests(unittest.TestCase):
                 "total_training_load": 500,
                 "achievement_pct": 125.0,
             },
+        )
+
+    def test_run_totals_are_added_per_iso_week_without_touching_ride_fields(self):
+        merged = prepare_week_for_coach.merge_training_load_history(
+            [
+                {
+                    "week_starting": "2026-11-09",
+                    "week_type": "NORMAL",
+                    "weekly_load_target": 400,
+                    "total_training_load": 380,
+                    "achievement_pct": 95.0,
+                },
+                {
+                    "week_starting": "2026-11-16",
+                    "week_type": "NORMAL",
+                    "weekly_load_target": 400,
+                    "total_training_load": 500,
+                    "achievement_pct": 125.0,
+                },
+            ],
+            [{
+                "week_starting": "2026-11-16",
+                "ctl": 48.0,
+                "atl": 50.0,
+                "form_absolute": -2.0,
+                "form_pct": -0.0417,
+                "form_percent_display": -4.2,
+            }],
+        )
+        run_history = [
+            {"type": "Run", "start_date_local": "2026-11-22T10:00:00",
+             "moving_time": 3720, "icu_training_load": 57, "source": "UPLOAD"},
+            {"type": "Run", "start_date_local": "2026-11-23T10:00:00",
+             "moving_time": 1800, "icu_training_load": 30},
+            {"type": "Ride", "start_date_local": "2026-11-18T10:00:00",
+             "moving_time": 3600, "icu_training_load": 90},
+            {"type": "Run", "source": "STRAVA", "start_date_local": "2026-11-20T10:00:00",
+             "moving_time": 1800, "icu_training_load": 40},
+        ]
+
+        history = prepare_week_for_coach.add_run_load_history(merged, run_history)
+
+        self.assertEqual(
+            history[1],
+            {**merged[1], "run_load": 57, "run_sessions": 1, "run_time_hours": 1.03},
+        )
+        self.assertEqual(
+            (history[1]["total_training_load"], history[1]["achievement_pct"]), (500, 125.0)
+        )
+        self.assertEqual(
+            history[0],
+            {**merged[0], "run_load": 0, "run_sessions": 0, "run_time_hours": 0.0},
+        )
+        self.assertIsInstance(history[0]["run_time_hours"], float)
+        self.assertNotIn("run_load", merged[1])
+
+    def test_run_totals_count_week_boundaries_and_runs_without_load(self):
+        runs = [
+            {"type": "Run", "start_date_local": "2026-11-15T18:00:00",
+             "moving_time": 3600, "icu_training_load": 99},
+            {"type": "Run", "start_date_local": "2026-11-16T07:00:00",
+             "moving_time": 1800, "icu_training_load": 20},
+            {"type": "TrailRun", "start_date_local": "2026-11-22T07:00:00",
+             "moving_time": 1800, "icu_training_load": None},
+            {"type": "VirtualRun", "start_date_local": "2026-11-23T07:00:00",
+             "moving_time": 3600, "icu_training_load": 99},
+        ]
+
+        history = prepare_week_for_coach.add_run_load_history(
+            [{"week_starting": "2026-11-16", "total_training_load": 0}], runs,
+        )
+
+        self.assertEqual(
+            history,
+            [{
+                "week_starting": "2026-11-16",
+                "total_training_load": 0,
+                "run_load": 20,
+                "run_sessions": 2,
+                "run_time_hours": 1.0,
+            }],
+        )
+
+    def test_run_totals_are_zero_without_runs_and_left_out_without_a_run_history(self):
+        merged = [
+            {"week_starting": "2026-11-09", "total_training_load": 380},
+            {"week_starting": "2026-11-16", "total_training_load": 500},
+        ]
+
+        self.assertEqual(prepare_week_for_coach.add_run_load_history(merged, None), merged)
+        self.assertEqual(
+            prepare_week_for_coach.add_run_load_history(merged, []),
+            [
+                {**entry, "run_load": 0, "run_sessions": 0, "run_time_hours": 0.0}
+                for entry in merged
+            ],
+        )
+
+    def test_run_history_covers_every_training_load_history_week(self):
+        oldest_week_start_age_days = get_training_plan.TRAINING_LOAD_HISTORY_WEEKS * 7 + 6
+
+        self.assertLessEqual(oldest_week_start_age_days, running.run_history_days())
+
+    def test_consolidation_adds_run_totals_to_training_load_history(self):
+        today = date.today()
+        monday = today - timedelta(days=today.weekday())
+        last_monday = monday - timedelta(weeks=1)
+        ride_entry = {
+            "week_starting": last_monday.isoformat(),
+            "week_type": "NORMAL",
+            "weekly_load_target": 400,
+            "total_training_load": 500,
+            "achievement_pct": 125.0,
+        }
+        run = {
+            "id": "run",
+            "type": "Run",
+            "start_date_local": f"{(last_monday + timedelta(days=6)).isoformat()}T11:00:00",
+            "moving_time": 3720,
+            "distance": 10000,
+            "icu_training_load": 57,
+            "source": "UPLOAD",
+        }
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            processed = Path(temporary_directory)
+            files = {
+                f"training_plan_{today.isoformat()}.json": {"training_load_history": [ride_entry]},
+                f"metrics_{today.isoformat()}.json": {},
+                f"run_history_{today.isoformat()}.json": [run],
+                f"coach_input_{monday.isoformat()}.json": [],
+            }
+            for name, content in files.items():
+                (processed / name).write_text(json.dumps(content), encoding="utf-8")
+            with (
+                patch.object(prepare_week_for_coach, "PROCESSED_DIR", processed),
+                patch.object(prepare_week_for_coach, "fetch_strength_history", return_value=[]),
+                patch("builtins.print"),
+            ):
+                prepare_week_for_coach.consolidate()
+            payload = json.loads(
+                (processed / f"coach_input_{monday.isoformat()}.json").read_text(encoding="utf-8")
+            )
+
+        self.assertEqual(
+            payload["training_load_history"],
+            [{**ride_entry, "run_load": 57, "run_sessions": 1, "run_time_hours": 1.03}],
         )
 
 
