@@ -12,7 +12,7 @@ Discipline: Cyclocross
 3. Threshold (supports the 45 min race average)
 
 ## Weekly Emphasis
-- athletes 50+: the hard-session cap in decision-process.md (2 hard cycling sessions per week) overrides the mandatory lists below
+- athletes 50+: the hard-session cap in decision-process.md (2 hard endurance sessions per week, rides and runs) overrides the mandatory lists below
 
 ### Race weekend present in race_events
 - the race(s) are the key session: they replace the week's VO2max and

@@ -7,6 +7,10 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from intervals_icu.activity_types import FUELING_EXCLUDED_ACTIVITY_TYPES
+
 _DEFAULT_PROCESSED_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
 DATA_DIR = Path(os.environ.get("INTERVALS_PROCESSED_DIR", str(_DEFAULT_PROCESSED_DIR)))
 
@@ -26,7 +30,7 @@ def _filter_by_lookback(activities: list[dict]) -> list[dict]:
     lower_bound = today - timedelta(days=_lookback_days())
     filtered: list[dict] = []
     for activity in activities:
-        if activity.get("type") == "WeightTraining":
+        if activity.get("type") in FUELING_EXCLUDED_ACTIVITY_TYPES:
             continue
         date_str = activity.get("date")
         if not date_str:
@@ -121,7 +125,7 @@ def _has_sprint_intervals(summary_lower: str) -> bool:
 
 def classify_ride(activity: dict) -> str | None:
     tags = [t.lower().replace("treshold", "threshold") for t in (activity.get("tags") or [])]
-    if activity.get("type") == "WeightTraining" or any(
+    if activity.get("type") in FUELING_EXCLUDED_ACTIVITY_TYPES or any(
         tag.startswith("strength-") for tag in tags
     ):
         return None

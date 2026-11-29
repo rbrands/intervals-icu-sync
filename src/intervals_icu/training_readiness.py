@@ -1,5 +1,7 @@
 """Compute an explainable daily training-readiness signal."""
 
+from intervals_icu.activity_types import RUN_ACTIVITY_TYPES
+from intervals_icu.running import RUN_STATUS_RETURNING
 from intervals_icu.strength import STRENGTH_MAXIMUM_TAG
 
 
@@ -14,36 +16,55 @@ def _as_float(value: object) -> float:
         return 0.0
 
 
-def is_hard_session(
+def hard_session_reason(
     activity: dict,
     current_ctl: float | None = None,
     distribution: str | None = None,
-) -> bool:
-    """Return whether an activity creates meaningful recovery demand."""
+) -> str | None:
+    """Return why an activity creates meaningful recovery demand; None if it does not.
+
+    Precedence when several rules apply: intensity > rpe > load > returning_run.
+    """
     if activity.get("type") == "WeightTraining":
         strength_phase = activity.get("strength_phase")
         if strength_phase is not None:
-            return strength_phase == "maximum"
-        tags = activity.get("tags") or []
-        return STRENGTH_MAXIMUM_TAG in tags
+            is_maximum = strength_phase == "maximum"
+        else:
+            is_maximum = STRENGTH_MAXIMUM_TAG in (activity.get("tags") or [])
+        return "strength_maximum" if is_maximum else None
 
     training_load = _as_float(
         activity.get("icu_training_load", activity.get("training_load"))
     )
     ctl = _as_float(current_ctl)
     rpe = _as_float(activity.get("perceived_exertion", activity.get("rpe")))
-    # CTL is average daily TSS; with 4-5 rides/week, average rides exceed 1.5x,
-    # while 2.5x is roughly a third of weekly load and marks a long/heavy ride.
-    if ctl > 0 and training_load >= ctl * HARD_SESSION_CTL_FACTOR:
-        return True
+    is_run = activity.get("type") in RUN_ACTIVITY_TYPES
 
     distribution = distribution or activity.get("training_distribution")
     if distribution in {"HIIT", "Polarized"}:
-        return True
-    if distribution == "Threshold":
-        return training_load >= 50 or rpe >= HARD_SESSION_RPE
+        return "intensity"
+    # The Threshold load gate is calibrated for rides: run loads are lower for
+    # the same recovery cost and HR zones under-read short running intervals.
+    if distribution == "Threshold" and (is_run or training_load >= 50):
+        return "intensity"
+    if rpe >= HARD_SESSION_RPE:
+        return "rpe"
+    # CTL is average daily TSS; with 4-5 rides/week, average rides exceed 1.5x,
+    # while 2.5x is roughly a third of weekly load and marks a long/heavy ride.
+    if ctl > 0 and training_load >= ctl * HARD_SESSION_CTL_FACTOR:
+        return "load"
+    if is_run and activity.get("run_status_before") == RUN_STATUS_RETURNING:
+        return "returning_run"
+    return None
 
-    return rpe >= HARD_SESSION_RPE
+
+def is_hard_session(
+    activity: dict,
+    current_ctl: float | None = None,
+    distribution: str | None = None,
+) -> bool:
+    """Return whether an activity creates meaningful recovery demand."""
+    return hard_session_reason(activity, current_ctl, distribution) is not None
 
 
 def annotate_hard_sessions(
@@ -53,16 +74,20 @@ def annotate_hard_sessions(
     """Add the shared hard-session classification to exported activities."""
     annotated_activities = []
     for activity in activities:
-        hard_session = is_hard_session(activity, current_ctl=current_ctl)
+        reason = hard_session_reason(activity, current_ctl=current_ctl)
+        hard_session_fields = {
+            "is_hard_session": reason is not None,
+            "hard_session_reason": reason,
+        }
         annotated = {}
         for key, value in activity.items():
-            if key == "is_hard_session":
+            if key in hard_session_fields:
                 continue
             annotated[key] = value
             if key == "training_distribution_reason":
-                annotated["is_hard_session"] = hard_session
+                annotated.update(hard_session_fields)
         if "is_hard_session" not in annotated:
-            annotated["is_hard_session"] = hard_session
+            annotated.update(hard_session_fields)
         annotated_activities.append(annotated)
     return annotated_activities
 

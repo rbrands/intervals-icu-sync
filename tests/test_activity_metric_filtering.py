@@ -346,6 +346,177 @@ class ActivityMetricFilteringTests(unittest.TestCase):
         self.assertNotIn("wbal_summary", exported)
         self.assertFalse(prepare_activities._needs_wbal(run, 25.0))
 
+    def test_run_exports_distance_pace_and_load_source_fields(self):
+        run = _activity(
+            type="Run",
+            tags=[],
+            icu_training_load=62,
+            distance=10004.0,
+            icu_distance=9000.0,
+            total_elevation_gain=121.6,
+            pace=3.0,
+            average_speed=2.5,
+            gap=3.3,
+            threshold_pace=4.0,
+            pace_load=61.4,
+            hr_load=48,
+        )
+
+        exported = prepare_activities.extract_fields(run)
+
+        self.assertEqual(exported["distance_km"], 10.0)
+        self.assertEqual(exported["elevation_gain_m"], 122)
+        self.assertIsInstance(exported["elevation_gain_m"], int)
+        self.assertEqual(exported["avg_pace_per_km"], "5:33")
+        self.assertEqual(exported["gap_per_km"], "5:03")
+        self.assertEqual(exported["threshold_pace_per_km"], "4:10")
+        self.assertEqual(exported["gap_intensity_pct"], 82.5)
+        self.assertEqual(exported["load_source"], "pace")
+
+    def test_hr_only_run_exports_null_run_fields_and_hr_load_source(self):
+        run = _activity(
+            type="TrailRun",
+            tags=[],
+            icu_training_load=18,
+            icu_hr_zone_times=[1800, 0, 0, 0, 0, 0, 0],
+            average_heartrate=142,
+            hr_load=18,
+            pace_load=None,
+            power_load=None,
+        )
+
+        exported = prepare_activities.extract_fields(run)
+
+        for field in (
+            "distance_km",
+            "elevation_gain_m",
+            "avg_pace_per_km",
+            "gap_per_km",
+            "threshold_pace_per_km",
+            "gap_intensity_pct",
+        ):
+            self.assertIn(field, exported)
+            self.assertIsNone(exported[field])
+        self.assertEqual(exported["load_source"], "hr")
+
+    def test_run_pace_falls_back_to_distance_and_moving_time(self):
+        run = _activity(
+            type="Run", tags=[], icu_training_load=30,
+            icu_distance=5000, moving_time=1500, threshold_pace=4.0,
+        )
+
+        exported = prepare_activities.extract_fields(run)
+
+        self.assertEqual(exported["distance_km"], 5.0)
+        self.assertEqual(exported["avg_pace_per_km"], "5:00")
+        self.assertIsNone(exported["gap_per_km"])
+        # Without GAP the intensity falls back to plain pace: 3.333 / 4.0 m/s.
+        self.assertEqual(exported["gap_intensity_pct"], 83.3)
+        self.assertIsNone(exported["load_source"])
+
+        from_average_speed = prepare_activities.extract_fields(
+            _activity(type="Run", icu_training_load=30, average_speed=2.5)
+        )
+        self.assertEqual(from_average_speed["avg_pace_per_km"], "6:40")
+
+    def test_run_gap_intensity_is_null_without_usable_threshold_pace(self):
+        for threshold_pace in (0, None, -3.5, "4.0"):
+            with self.subTest(threshold_pace=threshold_pace):
+                exported = prepare_activities.extract_fields(
+                    _activity(
+                        type="Run", icu_training_load=30,
+                        pace=3.0, gap=3.3, threshold_pace=threshold_pace,
+                    )
+                )
+
+                self.assertEqual(exported["gap_per_km"], "5:03")
+                self.assertIsNone(exported["threshold_pace_per_km"])
+                self.assertIsNone(exported["gap_intensity_pct"])
+
+        without_key = prepare_activities.extract_fields(
+            _activity(type="Run", icu_training_load=30, pace=3.0)
+        )
+        self.assertIsNone(without_key["gap_intensity_pct"])
+
+    def test_run_fields_tolerate_malformed_input(self):
+        for speed in (None, 0, -2.5, "3.0", True, float("nan"), float("inf"), 5e-324, 1000 / 1801):
+            with self.subTest(speed=speed):
+                self.assertIsNone(prepare_activities._pace_per_km(speed))
+        self.assertEqual(prepare_activities._pace_per_km(1000 / 1800), "30:00")
+        self.assertEqual(prepare_activities._pace_per_km(1000 / 359.6), "6:00")
+
+        exported = prepare_activities.extract_fields(
+            _activity(
+                type="VirtualRun",
+                icu_training_load="high",
+                distance="far",
+                total_elevation_gain=[],
+                pace={},
+                gap="fast",
+                threshold_pace=False,
+                pace_load="x",
+                hr_load=None,
+            )
+        )
+
+        for field in (
+            "distance_km",
+            "elevation_gain_m",
+            "avg_pace_per_km",
+            "gap_per_km",
+            "threshold_pace_per_km",
+            "gap_intensity_pct",
+            "load_source",
+        ):
+            self.assertIsNone(exported[field])
+
+    def test_run_load_source_requires_a_match_within_tolerance(self):
+        def load_source(**loads):
+            return prepare_activities.extract_fields(
+                _activity(type="Run", icu_training_load=50, **loads)
+            )["load_source"]
+
+        self.assertEqual(load_source(power_load=51, hr_load=40), "power")
+        self.assertEqual(load_source(pace_load=51, hr_load=50), "hr")
+        self.assertIsNone(load_source(pace_load=52, hr_load=47.5))
+        self.assertIsNone(load_source())
+
+    def test_ride_and_weight_training_do_not_export_run_fields(self):
+        run_inputs = dict(
+            icu_training_load=62,
+            distance=10004.0,
+            total_elevation_gain=121.6,
+            pace=3.0,
+            average_speed=3.0,
+            gap=3.2,
+            threshold_pace=4.0,
+            pace_load=62,
+            hr_load=62,
+            power_load=62,
+        )
+        run_fields = set(
+            prepare_activities._extract_run_fields(_activity(type="Run", **run_inputs))
+        )
+        self.assertEqual(
+            run_fields,
+            {
+                "distance_km",
+                "elevation_gain_m",
+                "avg_pace_per_km",
+                "gap_per_km",
+                "threshold_pace_per_km",
+                "gap_intensity_pct",
+                "load_source",
+            },
+        )
+
+        for activity_type in ("Ride", "VirtualRide", "WeightTraining"):
+            with self.subTest(activity_type=activity_type):
+                exported = prepare_activities.extract_fields(
+                    _activity(type=activity_type, **run_inputs)
+                )
+                self.assertEqual(run_fields & set(exported), set())
+
     def test_short_base_ride_does_not_get_decoupling_label(self):
         short_base = _activity(
             moving_time=55 * 60,

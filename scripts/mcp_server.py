@@ -30,7 +30,8 @@ from mcp.server.fastmcp.server import TransportSecuritySettings
 import upload_plan as _upload_plan  # direct import – no subprocess overhead
 from prepare_week_for_coach import (
     _merge_fueling_into_activities, _update_hard_session_recency,
-    annotate_strength_phases, build_strength_week_summary, fetch_strength_history,
+    add_run_load_history, annotate_run_status, annotate_strength_phases,
+    build_strength_week_summary, fetch_strength_history, run_history_file,
 )
 from check_plan_tss import evaluate_plan, _normalize_plan, planned_hours
 from validate_plan import validate_plan_semantics
@@ -349,6 +350,7 @@ def check_athlete_data(athlete_data: str) -> QualityReport:
     Pass the complete JSON returned by prepare_week_data, or an attached coach
     input payload. No API calls, persistence or training recommendations.
     Returns a native structured JSON object with eight checks (OK/Warning/Missing),
+    plus a run_settings check only for athletes with a run in the last 28 days,
     evidence, contextual p20min notes, a strength tagging warning,
     overall completeness (Good/Partial/Limited), one suggested data-quality fix,
     and a compact report_text. Dates and lookback_days come only from the input.
@@ -368,13 +370,14 @@ def prepare_week_data(lookback_days: int = 7) -> str:
 
     This tool runs the full pipeline:
     1. get_activities – fetches Garmin/manual rides from intervals.icu
-    2. get_metrics    – fetches athlete performance metrics (including CTL/ATL)
-    3. get_training_plan – fetches the active training plan and weekly targets
-    4. prepare_activities_for_coach – enriches activities with zone data
-    5. prepare_planned_workouts_for_coach – adds upcoming planned workouts
-    6. fueling_analysis – analyses carbohydrate intake quality
-    7. analyze_week – computes Joe-Friel weekly summary
-    8. consolidates all outputs into data/processed/coach_input_{monday}.json
+    2. get_run_history – fetches the compact run history for the running status
+    3. get_metrics    – fetches athlete performance metrics (including CTL/ATL)
+    4. get_training_plan – fetches the active training plan and weekly targets
+    5. prepare_activities_for_coach – enriches activities with zone data
+    6. prepare_planned_workouts_for_coach – adds upcoming planned workouts
+    7. fueling_analysis – analyses carbohydrate intake quality
+    8. analyze_week – computes Joe-Friel weekly summary
+    9. consolidates all outputs into data/processed/coach_input_{monday}.json
 
     Args:
         lookback_days: Sliding-window size in days for activity/fueling data.
@@ -387,6 +390,7 @@ def prepare_week_data(lookback_days: int = 7) -> str:
 
     pipeline = [
         "get_activities.py",
+        "get_run_history.py",
         "get_metrics.py",
         "get_training_plan.py",
         "prepare_activities_for_coach.py",
@@ -398,6 +402,7 @@ def prepare_week_data(lookback_days: int = 7) -> str:
     lines: list[str] = []
     for script in pipeline:
         per_script_env = {"LOOKBACK_DAYS": str(lookback_days)} if script in {
+            "get_run_history.py",
             "prepare_activities_for_coach.py",
             "fueling_analysis.py",
         } else None
@@ -423,6 +428,7 @@ def prepare_week_data(lookback_days: int = 7) -> str:
     week_data = _load_json_file(PROCESSED_DIR / f"week_summary_{monday_str}.json")
     plan_data = _load_json_file(PROCESSED_DIR / f"training_plan_{today.isoformat()}.json")
     planned_workouts_data = _load_json_file(PROCESSED_DIR / f"planned_workouts_{monday_str}.json")
+    run_history = _load_json_file(run_history_file(PROCESSED_DIR, today))
 
     # Keep readiness metrics in week_summary only (no duplication in metrics).
     ctl = None
@@ -505,6 +511,7 @@ def prepare_week_data(lookback_days: int = 7) -> str:
     )
     activities, fueling_data = _merge_fueling_into_activities(activities, fueling_data)
     activities = annotate_strength_phases(activities, strength_history)
+    activities = annotate_run_status(activities, run_history)
     _update_hard_session_recency(week_data, activities, today)
     week_data["training_readiness"] = compute_training_readiness(metrics, week_data)
     activities = annotate_hard_sessions(activities, current_ctl=week_data.get("ctl"))
@@ -516,9 +523,12 @@ def prepare_week_data(lookback_days: int = 7) -> str:
         "current_date": today.isoformat(),
         "metrics": metrics,
         "week_summary": week_data,
-        "training_load_history": _merge_training_load_history(
-            plan_data.get("training_load_history") if isinstance(plan_data, dict) else [],
-            readiness_history if isinstance(readiness_history, list) else [],
+        "training_load_history": add_run_load_history(
+            _merge_training_load_history(
+                plan_data.get("training_load_history") if isinstance(plan_data, dict) else [],
+                readiness_history if isinstance(readiness_history, list) else [],
+            ),
+            run_history,
         ),
         "activities": activities,
         "fueling_analysis": fueling_data,

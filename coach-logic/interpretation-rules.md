@@ -240,6 +240,41 @@ Diagnostic signals:
 
 ---
 
+## Running
+
+- Load: run `training_load` is not equivalent to ride load: it omits the
+  muscular/impact cost. Never trade it 1:1 against ride load or count it
+  toward the Ride target. `ctl`/`atl` include runs;
+  `training_load_history.total_training_load` is Ride-only, `run_load` separate.
+- Heart rate: judge run heart rate and zones against `metrics.run.lthr`,
+  never against the top-level (cycling) `lthr`.
+- `load_source: "hr"`: load is estimated from heart rate and under-reads short
+  intervals; a low load or low Z5+ share does not prove an easy session. Use
+  `is_hard_session` and `interval_summary`; do not re-derive intensity.
+- Pace: compare runs on different terrain by `gap_per_km`. When
+  `threshold_pace_per_km` is null, `gap_intensity_pct` is null: do not
+  estimate a threshold pace or rate intensity from pace alone.
+- Status (`week_summary.running.status`, `activities[].run_status_before`):
+  `returning` = first runs after a break, every run is muscularly demanding
+  regardless of load; `building` = running regularly for a short time,
+  tolerance still limited; `established` = stable running routine; block
+  null = no recent running, say nothing about running. `run_status_before`
+  is the state before that run and may differ from the current status.
+- `hard_session_reason: "returning_run"`: hard for day spacing and readiness
+  only; not an intensity session.
+- Flag in one sentence, without inventing limits: a premature run
+  (`hard_session_reason` `intensity` or `rpe` while `run_status_before` is
+  `returning` or `building`), and a clear jump (latest `runs_per_7d_last_6` /
+  `run_minutes_per_7d_last_6` values rise sharply against the preceding
+  windows).
+- Runs have no fueling analysis (`fueling` block, fueling ratio, underfueling
+  flags); runs without power have no decoupling, W', power curve or eFTP; and
+  no run has a `dfa_a1_summary` (runs are excluded from the DFA a1 analysis by
+  design). Do not comment on their absence or on run fueling, and never
+  transfer a cycling `hr_at_0_75` to running.
+
+---
+
 ## Primary Limiter Detection
 
 Identify the single primary limiter from combined signals:

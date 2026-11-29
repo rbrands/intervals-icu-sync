@@ -105,26 +105,35 @@ When `week_type` is `RECOVERY`, use this two-part structure, based on
   `training_readiness`.
 
 ### Hard-session cap (CRITICAL — age rule)
-- Athletes 50+: at most 2 hard cycling sessions per ISO week. This cap
-  overrides the "mandatory" lists in the discipline block.
+- Athletes 50+: at most 2 hard endurance sessions (rides and runs) per ISO
+  week. This cap overrides the "mandatory" lists in the discipline block.
 - Count every race (planned in `race_events` or recognised after the fact
   per the discipline block), every session tagged `vo2max-*`,
-  `race-specific-*` or `lactate-threshold-*`, and every completed ride
-  with `is_hard_session: true`.
+  `race-specific-*` or `lactate-threshold-*`, and every completed ride or
+  run with `is_hard_session: true`, except runs with
+  `hard_session_reason: "returning_run"`.
 - Do not count recovery rides, benchmark tests in a RECOVERY week, the
   opener the day before a race (`race-specific-low` per the discipline
-  block), or strength sessions of any phase (strength `maximum` remains
-  hard for day spacing only). Embedded K1/K2 sprints never make a ride
-  hard. A completed Z2/aerobic ride counts only when `is_hard_session` is true
-  (computed in code; this covers long rides). Planned sessions are classified
-  by their tags only; never estimate the hardness of a planned ride from its
-  TSS.
+  block), strength sessions of any phase (strength `maximum` remains
+  hard for day spacing only), or runs that are hard only because the
+  athlete is returning to running (`hard_session_reason: "returning_run"`;
+  they remain hard for day spacing and readiness only). Embedded K1/K2
+  sprints never make a ride hard. A completed Z2/aerobic ride or easy run
+  counts only when `is_hard_session` is true (computed in code; this covers
+  long rides). Planned sessions are classified by their tags only; never
+  estimate the hardness of a planned ride from its TSS.
 - Count already completed or already planned sessions in the target week
   first; never remove a race to satisfy the cap.
 - When the remaining budget is too small for the discipline's hard
   sessions, drop threshold first, then race-specific, then VO2max. Keep the
   weekly VO2max stimulus unless a race already provides the equivalent
-  stimulus (VO2max age rule) or two races fill the cap.
+  stimulus (VO2max age rule) or already completed or planned counted
+  sessions fill the cap. The cap is never exceeded.
+- A hard run never replaces the weekly VO2max stimulus of the VO2max age
+  rule; only a cycling VO2max session or a race does. When hard runs are the
+  reason the VO2max session is dropped, state in one sentence in the plan
+  text that the weekly VO2max stimulus is missing because hard runs used the
+  budget, and recommend keeping one slot free for it in the following week.
 - Replace a dropped session with a Z2 ride or a rest day according to the
   weekly time/TSS budget; never backfill with another hard session.
 - State the dropped session and the reason in one sentence in the plan text.

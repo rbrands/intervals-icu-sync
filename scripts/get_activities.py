@@ -9,6 +9,7 @@ from pathlib import Path
 # Allow running the script directly without installing the package
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from intervals_icu.activity_types import RUN_ACTIVITY_TYPES as _RUN_ACTIVITY_TYPES
 from intervals_icu.client import get_activities
 from intervals_icu.config import API_KEY, ATHLETE_ID
 
@@ -46,7 +47,6 @@ _SUPPORTED_ACTIVITY_TYPES = {
     "WeightTraining",
 }
 
-_RUN_ACTIVITY_TYPES = {"Run", "TrailRun", "VirtualRun"}
 _STRENGTH_ACTIVITY_TYPES = {"WeightTraining"}
 
 

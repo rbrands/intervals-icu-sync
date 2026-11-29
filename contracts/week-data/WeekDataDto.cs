@@ -109,6 +109,12 @@ public class ActivityDto
     [JsonPropertyName("is_hard_session")]
     public bool? IsHardSession { get; set; }
 
+    [JsonPropertyName("hard_session_reason")]
+    public JsonElement? HardSessionReason { get; set; }
+
+    [JsonPropertyName("run_status_before")]
+    public JsonElement? RunStatusBefore { get; set; }
+
     [JsonPropertyName("z1_z2_pct")]
     public double? Z1Z2Pct { get; set; }
 
@@ -159,6 +165,27 @@ public class ActivityDto
 
     [JsonPropertyName("weather")]
     public WeatherDto? Weather { get; set; }
+
+    [JsonPropertyName("distance_km")]
+    public double? DistanceKm { get; set; }
+
+    [JsonPropertyName("elevation_gain_m")]
+    public int? ElevationGainM { get; set; }
+
+    [JsonPropertyName("avg_pace_per_km")]
+    public string? AvgPacePerKm { get; set; }
+
+    [JsonPropertyName("gap_per_km")]
+    public string? GapPerKm { get; set; }
+
+    [JsonPropertyName("threshold_pace_per_km")]
+    public string? ThresholdPacePerKm { get; set; }
+
+    [JsonPropertyName("gap_intensity_pct")]
+    public double? GapIntensityPct { get; set; }
+
+    [JsonPropertyName("load_source")]
+    public JsonElement? LoadSource { get; set; }
 
     [JsonPropertyName("fueling")]
     public FuelingDetailDto? Fueling { get; set; }
@@ -490,6 +517,9 @@ public class MetricsDto
     [JsonPropertyName("max_hr")]
     public double? MaxHr { get; set; }
 
+    [JsonPropertyName("run")]
+    public RunSettingsDto? Run { get; set; }
+
     [JsonPropertyName("weight")]
     public double? Weight { get; set; }
 
@@ -683,6 +713,48 @@ public class RaceEventDto
     public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
+public class RunSettingsDto
+{
+    [JsonPropertyName("lthr")]
+    public double? Lthr { get; set; }
+
+    [JsonPropertyName("max_hr")]
+    public double? MaxHr { get; set; }
+
+    [JsonPropertyName("hr_zones_bpm")]
+    public List<double>? HrZonesBpm { get; set; }
+
+    [JsonPropertyName("threshold_pace_per_km")]
+    public string? ThresholdPacePerKm { get; set; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
+}
+
+public class RunningSummaryDto
+{
+    [JsonPropertyName("status")]
+    public JsonElement? Status { get; set; }
+
+    [JsonPropertyName("status_reason")]
+    public string? StatusReason { get; set; }
+
+    [JsonPropertyName("days_since_last_run")]
+    public int? DaysSinceLastRun { get; set; }
+
+    [JsonPropertyName("runs_per_7d_last_6")]
+    public List<int>? RunsPer7dLast6 { get; set; }
+
+    [JsonPropertyName("run_minutes_per_7d_last_6")]
+    public List<int>? RunMinutesPer7dLast6 { get; set; }
+
+    [JsonPropertyName("longest_run_minutes_last_28d")]
+    public int? LongestRunMinutesLast28d { get; set; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
+}
+
 public class StrengthSummaryDto
 {
     [JsonPropertyName("current_phase")]
@@ -780,6 +852,15 @@ public class TrainingLoadHistoryEntryDto
 
     [JsonPropertyName("form_percent_display")]
     public double? FormPercentDisplay { get; set; }
+
+    [JsonPropertyName("run_load")]
+    public double? RunLoad { get; set; }
+
+    [JsonPropertyName("run_sessions")]
+    public int? RunSessions { get; set; }
+
+    [JsonPropertyName("run_time_hours")]
+    public double? RunTimeHours { get; set; }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; set; }
@@ -1005,6 +1086,9 @@ public class WeekSummaryDto
 
     [JsonPropertyName("training_readiness")]
     public TrainingReadinessDto? TrainingReadiness { get; set; }
+
+    [JsonPropertyName("running")]
+    public RunningSummaryDto? Running { get; set; }
 
     [JsonPropertyName("strength")]
     public StrengthSummaryDto? Strength { get; set; }

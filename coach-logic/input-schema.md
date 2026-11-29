@@ -88,7 +88,24 @@ dates. Derive all dates from these (see system prompt, Date Handling).
   is missing. See interpretation rules, *Power profile validity*.
 - `sleep_secs`: SECONDS (÷3600 for hours).
 - `sleep_quality`: one of `GREAT`, `GOOD`, `AVG`, `POOR` (mapped from intervals.icu scale 1–4; GREAT = best).
-- `lthr`: lactate threshold heart rate (bpm).
+- `lthr` / `max_hr`: CYCLING lactate threshold heart rate and max heart
+  rate (bpm), as stored with the latest ride that has a rolling FTP. They
+  apply to rides only. Run heart rate must be judged against
+  `metrics.run.lthr` (and `metrics.run.max_hr`), never against these
+  top-level values.
+- `run`: the athlete's Run sport settings in intervals.icu (valid for `Run`,
+  `TrailRun`, and `VirtualRun`). Null when the athlete has no Run settings
+  entry; each field is null when the value is not set.
+  - `lthr`: run threshold heart rate (bpm). This is the reference for run
+    heart rate (`activities[].avg_hr` / `max_hr` of run types).
+  - `max_hr`: run max heart rate (bpm).
+  - `hr_zones_bpm`: upper bounds of the configured run heart rate zones in
+    bpm, Z1 first (e.g. `[140, 150, 158, 167, 172, 177, 188]`). Null when no
+    zones are set.
+  - `threshold_pace_per_km`: run threshold pace as a `min:sec` string per
+    kilometer (e.g. `"4:10"`). Null when no threshold pace is set; run load
+    is then heart-rate based (see `activities[].load_source`, unless a run
+    has power data) and `activities[].gap_intensity_pct` is null.
 - `wellness_trends`: keys `weight`, `resting_hr`, `hrv`, each with:
   - `current`: latest available value.
   - `avg_7d`: mean of the last 7 days.
@@ -105,6 +122,19 @@ without near-maximal efforts always produce values well below the real FTP,
 which is expected and carries no signal. Only a value at or above
 `metrics.ftp` is noteworthy (see interpretation rules, *Per-Activity eFTP*).
 `activities[].is_hard_session`: computed in code from load relative to CTL, intensity distribution, RPE and strength phase; authoritative.
+`activities[].hard_session_reason`: why the session is hard, computed in code
+together with `is_hard_session`; null when the session is not hard. Use it as
+given and never derive the reason yourself. When several reasons apply, the
+first of `intensity`, `rpe`, `load`, `returning_run` is reported.
+- `intensity`: the intensity distribution of the session makes it hard
+  (intervals, threshold or race-like work).
+- `rpe`: the athlete rated the session as hard.
+- `load`: the training load of the session is high relative to current
+  fitness (a long or heavy session).
+- `strength_maximum`: a strength session in the maximum phase.
+- `returning_run`: an otherwise easy run that is hard only because the
+  athlete is returning to running. A returning runner who runs intervals gets
+  `intensity` instead.
 `activities[].ctl` / `activities[].atl` / `activities[].form_absolute` are the
 fitness, fatigue and form (CTL−ATL) values *after* that activity, as reported
 by intervals.icu. Read them in date order to see the CTL/ATL/TSB trajectory;
@@ -153,6 +183,25 @@ value is missing or no previous exported activity exists.
   last activity with `is_hard_session: true`. All three recency fields are
   computed from the whole exported lookback window relative to `current_date`,
   not only from the current ISO week.
+- `running`: compact summary of the athlete's running routine, derived in
+  code from an internal run history (`Run`, `TrailRun`, `VirtualRun`). The raw
+  history is not exported. Null when the athlete has not run recently; the
+  key is missing when the run history is unavailable.
+  - `status`: computed in code; use it as given and never derive it from the
+    activity list.
+    - `established`: the athlete runs regularly, week after week.
+    - `building`: the athlete has started running again and has a few recent
+      weeks with runs, but no stable routine yet.
+    - `returning`: the athlete is just starting to run again after a break, or
+      runs only sporadically. The legs are not yet used to running.
+  - `status_reason`: short sentence explaining the status.
+  - `days_since_last_run`: calendar days since the most recent run.
+  - `runs_per_7d_last_6`: number of runs in each of the last six rolling
+    7-day periods, oldest first, the most recent period last. These are not
+    ISO weeks.
+  - `run_minutes_per_7d_last_6`: run minutes in the same periods and order.
+  - `longest_run_minutes_last_28d`: longest run of the last 28 days in
+    minutes; null when there is none.
 - `strength`: compact summary derived from internal completed strength history
   and the per-sport totals in this object. The raw history is not exported.
   - `current_phase`: phase (`adaptation`, `transition`, `maximum`, or
@@ -271,10 +320,20 @@ value is missing or no previous exported activity exists.
 - `weekly_load_target`: Ride load target from the intervals.icu TARGET event;
   null when no target exists for that week.
 - `total_training_load`: server-side aggregated Ride training load from the
-  intervals.icu athlete summary; zero when the week has no Ride load.
+  intervals.icu athlete summary; zero when the week has no Ride load. It is
+  Ride-only here, while `week_summary.total_training_load` is Ride+Run; do
+  not compare the two directly.
 - `achievement_pct`: `total_training_load / weekly_load_target * 100`, rounded
-  to one decimal; null when no positive target exists.
+  to one decimal; null when no positive target exists. Target and achievement
+  are Ride-only: runs never count toward the weekly target.
+- `run_load` / `run_sessions` / `run_time_hours`: training load, number, and
+  duration in hours of the runs (`Run`, `TrailRun`, `VirtualRun`) in that ISO
+  week; `0` / `0` / `0.0` when the week has no run. They are reported next to
+  the Ride values and are not included in `total_training_load` or
+  `achievement_pct`. The keys are missing when the run history is unavailable.
 - `ctl` / `atl`: last available daily fitness and fatigue values in the week.
+  They include all sports (rides, runs, and other activities with training
+  load), unlike the Ride-only `total_training_load`.
 - `form_absolute` / `form_pct` / `form_percent_display`: form values calculated
   identically to `week_summary`: `ctl - atl`, `(ctl - atl) / ctl`, and the
   percentage display value. They are null when the underlying wellness data is
@@ -305,6 +364,33 @@ value is missing or no previous exported activity exists.
 - `notes`: free-text athlete description; qualitative context (effort,
   conditions, how legs felt); null if unset.
 - `weather`: null for indoor rides (no GPS). `max_rain` > 0 = wet.
+- Run-only fields: present ONLY on `Run`, `TrailRun`, and `VirtualRun`
+  activities; rides and `WeightTraining` never carry these keys. All values
+  are precomputed (do not convert units or derive pace yourself), and each is
+  null when intervals.icu supplies no usable source value.
+  - `distance_km`: distance in kilometers (two decimals).
+  - `elevation_gain_m`: total ascent in whole meters.
+  - `avg_pace_per_km`: average pace as a `min:sec` string per kilometer, for
+    example `"5:32"` = 5 min 32 s per km. A smaller value is a faster pace.
+  - `gap_per_km`: grade adjusted pace (GAP) in the same `min:sec` per km
+    format: the flat-equivalent pace after correcting for climbs and
+    descents. Null when intervals.icu reports no GAP; it is never filled
+    with the plain pace.
+  - `threshold_pace_per_km`: the athlete's run threshold pace valid for that
+    activity, same `min:sec` per km format.
+  - `gap_intensity_pct`: GAP speed (plain pace speed when `gap_per_km` is
+    null) as a percentage of the threshold pace speed, for example `82.5`;
+    100 = threshold pace. It is relative to the run threshold pace only and
+    is NOT comparable to the cycling intensity factor or to % FTP. Null when
+    no threshold pace is set.
+  - `load_source`: which intervals.icu load model produced `training_load`:
+    `"pace"`, `"hr"`, or `"power"`. `"hr"` = load estimated from heart rate,
+    which is less precise for intervals. Null when the source cannot be
+    determined.
+  - `run_status_before`: the running status the athlete had going into this
+    run (`established`, `building`, or `returning`; same meaning as
+    `week_summary.running.status`), computed in code. A run started as
+    `returning` is hard for the legs even when it was slow and short.
 - `w_prime_bal_drop_j`: max W'bal depletion during the activity (J).
 - `w_prime_bal_min_j`: lowest W'bal reached (= w_prime_j − drop).
 - `w_prime_usage_pct`: drop as % of W'.
@@ -370,6 +456,12 @@ value is missing or no previous exported activity exists.
 
 - `fueling_analysis` now carries aggregate week-level outputs only
   (`weekly_summary`, `recommendations`).
+- Fueling fields exist for rides only. Runs (`Run`, `TrailRun`, `VirtualRun`)
+  and `WeightTraining` carry no `activities[].fueling` block and are not part
+  of `fueling_analysis.weekly_summary` (averages, long-ride and underfueled
+  counts), the recommendations, or `week_summary.fueling_form_analysis`. The
+  raw `carbs_used_g` / `carbs_ingested_g` values may still appear on a run but
+  are not assessed.
 - Per-activity fueling details are nested under `activities[].fueling`.
   - `carbs_classification`: classification of absolute intake rate
     (`carbs_per_hour`).

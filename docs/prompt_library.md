@@ -25,6 +25,7 @@ Beantworte folgende Fragen:
 3. Was sagt das Fueling aus – Carbs pro Stunde im Verhältnis zur Intensität?
 4. Welchen Effekt hat diese Einheit auf CTL, ATL und Form?
 5. Was leite ich für die nächsten 48–72 Stunden ab (Erholung, nächste Einheit)?
+6. Nur wenn die Einheit ein Lauf ist: Laufstatus davor (`run_status_before`), ob es ein harter Lauf war und warum (`hard_session_reason`) und wie er zum Lauf-Belastungstrend in `week_summary.running` passt; bei Radeinheiten diesen Punkt weglassen.
 
 Halte die Antwort strukturiert und auf das Wesentliche konzentriert.
 ```
@@ -47,6 +48,7 @@ Answer the following questions:
 3. What does the fueling tell us — carbs per hour relative to intensity?
 4. What is the effect of this session on CTL, ATL, and form?
 5. What do I take away for the next 48–72 hours (recovery, next session)?
+6. Only if the session is a run: running status before it (`run_status_before`), whether it was a hard run and why (`hard_session_reason`), and how it fits the run load trend in `week_summary.running`; skip this point for rides.
 
 Keep the response structured and focused on the essentials.
 ```
@@ -105,6 +107,9 @@ Regel fuer Sicherheitsgrad:
   Arbeitsannahme nennen, nicht als Befund. Innerhalb dieses Punkts einen
   neutralen Satz hinzufuegen: Einheiten taggen oder Kraft vom Coach planen
   lassen, damit die Phase verfolgt werden kann. Keine Warnung daraus machen.
+
+**Running**
+- Nur wenn `week_summary.running` nicht null ist: Laufstatus, harte Läufe mit ihrem `hard_session_reason` und der Lauf-Belastungstrend (`runs_per_7d_last_6`, `run_minutes_per_7d_last_6`); sonst nichts zum Laufen sagen.
 
 **Fueling**
 - Durchschnittliche Carb-Aufnahme pro Stunde
@@ -168,6 +173,9 @@ Confidence level rule:
   When current_phase is null and strength_sessions > 0, name adaptation as a
   working assumption, not a finding. Do not mention tagging; tagging gaps are
   reported by the data quality check, not by the analysis.
+
+**Running**
+- Only when `week_summary.running` is not null: running status, hard runs with their `hard_session_reason`, and the run load trend (`runs_per_7d_last_6`, `run_minutes_per_7d_last_6`); otherwise say nothing about running.
 
 **Fueling**
 - Average carb intake per hour
@@ -620,7 +628,8 @@ Keep the summary compact and action-oriented.
 ## 6. Datenkonsistenz / Data Consistency Check
 
 The deterministic `check_athlete_data` MCP tool is preferred when available.
-It accepts an existing JSON string and returns eight checks plus a compact
+It accepts an existing JSON string and returns eight checks (nine for athletes
+with a run in the last 28 days, who also get the Run settings area) plus a compact
 summary without fetching again. The [data-quality rules](../README.md#deterministic-data-quality-check)
 define the authoritative thresholds and edge cases for both prompts below.
 
@@ -632,18 +641,20 @@ Dies ist ein Datenqualitäts-Check, kein Coaching-Interpretation; gib hier keine
 Wenn die aktuellen Daten aus prepare_week_data bereits im Chat vorhanden sind und noch relevant sind, verwende sie erneut und rufe prepare_week_data nicht noch einmal auf.
 
 If check_athlete_data is available, pass the existing complete JSON as
-athlete_data and present its eight checks and summary in German without
+athlete_data and present its checks and summary in German without
 changing statuses. Otherwise apply the rules below with these clarifications:
 missing/non-positive FTP or W' comparisons are Missing; 10-20% includes both
 boundaries; >20% is Missing/inconsistent. For the season plan, require a
 non-empty `phase` for both the current and next week: `OK` when both are
 present, `Warning` when only one is present, and `Missing` when neither is
 present; week entries and day constraints alone do not count. Use the inclusive
-current_date - lookback_days through current_date window, excluding future activities. Also check activity feedback for
-non-WeightTraining activities only (RPE and carbs are optional for strength): OK when
-every applicable activity has non-null rpe and carbs_ingested_g (zero counts) or only strength
-activities are present; Missing when there are no activities at all or either field is missing
-for all applicable activities; Warning for other gaps. Missing feedback limits exertion/fueling comparisons.
+current_date - lookback_days through current_date window, excluding future activities. Also check activity feedback:
+rpe for rides and runs, carbs_ingested_g for rides only (runs are excluded from carbohydrate
+tracking; both are optional for strength). OK when every ride and run has non-null rpe and every
+ride non-null carbs_ingested_g (zero counts), including windows with only runs that have RPE or
+only strength activities; Missing when there are no activities at all, when rides or runs exist
+and none has rpe, or when rides exist and none has carbs_ingested_g; Warning for other gaps.
+Report both ratios with their own denominators. Missing feedback limits exertion/fueling comparisons.
 Strength tagging: Warning (never Missing) when `week_summary.strength.tagging_reminder_needed`
 is true; list eligible exported WeightTraining activities of the current and previous ISO week
 (date, name, id), excluding activity-/plan-resolved sessions and those with
@@ -651,8 +662,13 @@ is true; list eligible exported WeightTraining activities of the current and pre
 suggest `strength-<current_phase>` (or `strength-adaptation` when the phase is null).
 For source `inferred`, say "counted as <strength_phase> - tag the session if it was a
 different phase", using the session's phase; OK otherwise. Listings stay within the
-exported activity window. Count all eight areas for the overall result; p20min context does not lower it.
-Prioritize Missing before Warning, then season plan, wellness, FTP, W',
+exported activity window. Run settings: report this area only when the athlete has a
+run (Run, TrailRun, VirtualRun) in the last 28 days (an activity in the lookback window, or
+any of the last four values of `week_summary.running.runs_per_7d_last_6` above 0);
+Warning (never Missing) when `metrics.run` is null or `metrics.run.lthr` is null or not
+positive, OK otherwise; a missing threshold pace is never a warning. Count all reported
+areas for the overall result; p20min context does not lower it.
+Prioritize Missing before Warning, then season plan, wellness, FTP, W', run settings,
 feedback, density, historical targets, strength tagging; no fix is required if everything is OK.
 
 Bewerte jede unten genannte Stelle. Für jede Stelle gib einen Status (`OK`, `Warning` oder `Missing`) und eine ein Satz lange Erklärung an, welche praktische Auswirkung das hat, wenn er nicht `OK` ist. Nutze die genauen Schwellenwerte; erfinde keine eigenen.
@@ -700,6 +716,12 @@ Bewerte jede unten genannte Stelle. Für jede Stelle gib einen Status (`OK`, `Wa
 - `OK`, wenn das Flag false ist oder die Strength-Zusammenfassung fehlt.
 - If strength tagging is the suggested fix, use "Untagged strength sessions are counted as the current phase. Tag a session only if it was a different phase." For unresolved (`none`) sessions use "Tag the session with a strength-<phase> tag so it counts toward the phase." Mixed findings include both instructions. Only the data quality check mentions tagging.
 
+**Run settings**
+- Diesen Bereich NUR ausgeben, wenn der Athlet in den letzten 28 Tagen gelaufen ist (`Run`, `TrailRun`, `VirtualRun`): eine Aktivität im Lookback-Fenster oder einer der letzten vier Werte von `week_summary.running.runs_per_7d_last_6` größer 0. Sonst den Bereich ganz weglassen und Laufen nicht erwähnen.
+- `Warning` (nie `Missing`), wenn `metrics.run` null ist oder `metrics.run.lthr` null oder nicht positiv ist. Wirkung: Lauf-Herzfrequenzzonen und Lauf-Load fallen auf ungeeignete Werte zurück. Maßnahme: "Set a run threshold heart rate in the intervals.icu Run sport settings. Starting point: cycling threshold heart rate plus about 5-10 bpm, or the lactate threshold estimate from your watch; refine it after a few weeks of regular running."
+- `OK` sonst. Ist `metrics.run.lthr` gleich dem Rad-Wert `metrics.lthr`, bleibt es `OK` mit dem Hinweis, dass identische Werte meist bedeuten, dass der Rad-Wert kopiert wurde, und dass die Lauf-Schwellenherzfrequenz typischerweise einige Schläge höher liegt.
+- Eine fehlende `threshold_pace_per_km` ist nie eine Warnung und wird nicht erwähnt.
+
 **Summary**
 Beende mit einer Zeile: Gesamt-Datenvollständigkeit als `Good` (alle Bereiche `OK`), `Partial` (nur `Warning`/`Missing`-Bereiche, höchstens zwei) oder `Limited` (drei oder mehr `Warning`/`Missing`-Bereiche). Danach ein Satz, welche einzelne Maßnahme die Datenqualität am meisten verbessern würde (z. B. „ein Wellness-Tracker anschließen" oder „einen Saisonplan in intervals.icu einrichten").
 
@@ -714,7 +736,8 @@ This is a data-quality check, not a coaching interpretation — do not give trai
 If current-week data from prepare_week_data is already present in this chat and still relevant, reuse it and do not call prepare_week_data again.
 
 If check_athlete_data is available, pass the existing complete JSON as
-athlete_data and use its eight checks and summary without changing statuses.
+athlete_data and use its checks and summary without changing statuses (eight
+areas, plus Run settings for athletes with a run in the last 28 days).
 Otherwise apply the manual rules below.
 
 Evaluate each area below. For each one, report a status (`OK`, `Warning`, or `Missing`) and a one-sentence explanation of the practical impact if it is not `OK`. Use the exact thresholds given; do not invent your own.
@@ -759,11 +782,12 @@ Evaluate each area below. For each one, report a status (`OK`, `Warning`, or `Mi
 - Impact when `Warning` or `Missing`: recent-load and intensity-distribution interpretations are based on very little data and have low confidence.
 
 **Activity feedback tracking**
-- In the same window, check `rpe` and `carbs_ingested_g` for non-`WeightTraining` activities only; both are optional for strength.
-- `OK` if both are non-null for every applicable activity, or if only strength activities are present; zero counts as recorded.
-- `Missing` if there are no activities at all, or either field is absent/null for all applicable activities.
+- In the same window, check `rpe` for rides and runs and `carbs_ingested_g` for rides only. Runs (`Run`, `TrailRun`, `VirtualRun`) are excluded from carbohydrate tracking; both fields are optional for `WeightTraining`. Report both ratios with their own denominators.
+- `OK` if every ride and run has a non-null `rpe` and every ride a non-null `carbs_ingested_g`; zero counts as recorded. A window with only runs that all have RPE, or with only strength activities, is `OK`.
+- `Missing` if there are no activities at all, if rides or runs are present and none has `rpe`, or if rides are present and none has `carbs_ingested_g`.
 - `Warning` for other gaps.
 - Impact: subjective exertion and actual fueling cannot be reliably compared with load.
+- Fix: "Record RPE for recent rides and runs and carbohydrate intake for rides."
 
 **Load target history**
 - Check `weekly_load_target` across all entries in `training_load_history`.
@@ -776,12 +800,19 @@ Evaluate each area below. For each one, report a status (`OK`, `Warning`, or `Mi
 - `OK` if the flag is false or the strength summary is absent.
 - If strength tagging is the suggested fix, use "Untagged strength sessions are counted as the current phase. Tag a session only if it was a different phase." For unresolved (`none`) sessions use "Tag the session with a strength-<phase> tag so it counts toward the phase." Mixed findings include both instructions. This is the only place tagging is mentioned.
 
+**Run settings**
+- Report this area ONLY when the athlete has a run (`Run`, `TrailRun`, `VirtualRun`) in the last 28 days: an activity in the lookback window, or any of the last four values of `week_summary.running.runs_per_7d_last_6` above 0. Otherwise omit the area entirely and do not mention running.
+- `Warning` (never `Missing`) if `metrics.run` is null or `metrics.run.lthr` is null or not positive. Impact: run heart rate zones and run load fall back to unsuitable values. Fix: "Set a run threshold heart rate in the intervals.icu Run sport settings. Starting point: cycling threshold heart rate plus about 5-10 bpm, or the lactate threshold estimate from your watch; refine it after a few weeks of regular running."
+- `OK` otherwise. If `metrics.run.lthr` equals the cycling `metrics.lthr`, stay `OK` and add that identical values usually mean the cycling value was copied and that run threshold heart rate is typically a few beats higher.
+- A missing `threshold_pace_per_km` is never a warning; do not mention it.
+
 **Summary**
 End with one line: overall data completeness as `Good` (all areas `OK`), `Partial` (only `Warning`/`Missing` areas, no more than two), or `Limited` (three or more `Warning`/`Missing` areas). Follow this with one sentence on which single fix would improve the data quality most (e.g. "connecting a wellness tracker" or "setting up a season plan in intervals.icu").
 
 Keep the response compact: one short line per area, not a full paragraph.
 Prioritize `Missing` before `Warning`, then season plan, wellness, FTP, W',
-feedback, density, historical targets, and strength tagging. If all eight areas are `OK`, no
+run settings, feedback, density, historical targets, and strength tagging. If all
+reported areas are `OK`, no
 fix is required. The p20min contextual note does not lower any status.
 ```
 

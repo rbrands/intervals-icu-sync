@@ -2,6 +2,8 @@ import base64
 import json as _json
 import requests
 
+from intervals_icu.activity_types import RUN_ACTIVITY_TYPES
+
 BASE_URL = "https://intervals.icu/api/v1"
 
 DEFAULT_ACTIVITY_TYPE = "Ride"
@@ -286,6 +288,39 @@ def get_strength_history_activities(
         {field: activity.get(field) for field in fields}
         for activity in activities
         if activity.get("type") == "WeightTraining"
+        and activity.get("source") != "STRAVA"
+    ]
+
+
+_RUN_HISTORY_FIELDS = (
+    "id",
+    "type",
+    "start_date_local",
+    "moving_time",
+    "distance",
+    "icu_training_load",
+    "source",
+)
+
+
+def get_run_history_activities(
+    api_key: str,
+    athlete_id: str,
+    oldest: str,
+    newest: str,
+) -> list[dict]:
+    """Fetch compact completed run activity rows for the date range."""
+    activities = get_activities(
+        api_key,
+        athlete_id,
+        oldest,
+        newest,
+        fields=_RUN_HISTORY_FIELDS,
+    )
+    return [
+        {field: activity.get(field) for field in _RUN_HISTORY_FIELDS}
+        for activity in activities
+        if activity.get("type") in RUN_ACTIVITY_TYPES
         and activity.get("source") != "STRAVA"
     ]
 

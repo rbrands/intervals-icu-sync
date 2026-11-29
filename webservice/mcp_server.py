@@ -125,8 +125,9 @@ from intervals_icu.client import (
 )
 from intervals_icu.training_readiness import annotate_hard_sessions, compute_training_readiness
 from prepare_week_for_coach import (
-    _merge_fueling_into_activities, annotate_strength_phases,
-    build_strength_week_summary, fetch_strength_history,
+    _merge_fueling_into_activities, add_run_load_history, annotate_run_status,
+    annotate_strength_phases, build_strength_week_summary, fetch_strength_history,
+    run_history_file,
 )
 
 from context import api_key_var, athlete_id_var
@@ -678,7 +679,7 @@ class AuthHeaderMiddleware:
     <table>
         <tr><th>Method</th><th>Description</th></tr>
         <tr><td><code>prepare_week_data</code></td><td>Runs the full pipeline and returns consolidated coach input JSON. Supports optional <code>lookback_days</code> (default: 7) for the activity/fueling window while <code>week_summary</code> stays calendar-week based.</td></tr>
-        <tr><td><code>check_athlete_data</code></td><td>Checks supplied athlete data JSON for completeness and consistency across eight areas, returning statuses, evidence and a compact report without API calls or coaching recommendations.</td></tr>
+        <tr><td><code>check_athlete_data</code></td><td>Checks supplied athlete data JSON for completeness and consistency across eight areas (plus run settings for athletes who run), returning statuses, evidence and a compact report without API calls or coaching recommendations.</td></tr>
         <tr><td><code>get_latest_activities</code></td><td>Returns a compact latest-first activity list to avoid large payload truncation.</td></tr>
         <tr><td><code>get_activity_streams_sampled</code></td><td>Returns a compact, down-sampled stream payload for a single activity. Supports optional stream selection, time/distance windows, and a point cap to keep outputs small.</td></tr>
         <tr><td><code>list_library_workouts</code></td><td>Lists the caller's own workout library with library workout ID, duration, TSS and tags. Supports optional filters: tag_prefixes, match_mode (any/all), include_untagged, limit.</td></tr>
@@ -1099,6 +1100,7 @@ def check_athlete_data(athlete_data: str) -> QualityReport:
     Pass the complete JSON returned by prepare_week_data, or an attached coach
     input payload. No API calls, persistence or training recommendations.
     Returns a native structured JSON object with eight checks (OK/Warning/Missing),
+    plus a run_settings check only for athletes with a run in the last 28 days,
     evidence, contextual p20min notes, a strength tagging warning,
     overall completeness (Good/Partial/Limited), one suggested data-quality fix,
     and a compact report_text. Dates and lookback_days come only from the input.
@@ -1124,12 +1126,13 @@ async def prepare_week_data(lookback_days: int = 7) -> str:
 
     Pipeline steps:
     1. get_activities               – fetch Garmin/manual rides
-    2. get_metrics                  – fetch daily athlete metrics (including CTL/ATL, HRV, VO2max)
-    3. get_training_plan            – fetch active training plan and weekly targets
-    4. prepare_activities_for_coach – enrich activities with zone data and W'bal
-    5. prepare_planned_workouts_for_coach – add upcoming planned workouts
-    6. fueling_analysis             – analyse carbohydrate intake quality
-    7. analyze_week                 – compute Joe-Friel weekly summary
+    2. get_run_history              – fetch the compact run history for the running status
+    3. get_metrics                  – fetch daily athlete metrics (including CTL/ATL, HRV, VO2max)
+    4. get_training_plan            – fetch active training plan and weekly targets
+    5. prepare_activities_for_coach – enrich activities with zone data and W'bal
+    6. prepare_planned_workouts_for_coach – add upcoming planned workouts
+    7. fueling_analysis             – analyse carbohydrate intake quality
+    8. analyze_week                 – compute Joe-Friel weekly summary
 
     Returns the consolidated JSON directly. Nothing is persisted on the server
     beyond the duration of this call.
@@ -1174,6 +1177,7 @@ def _run_week_pipeline(lookback_days: int, athlete_id: str, api_key: str, span) 
     try:
         pipeline = [
             "get_activities.py",
+            "get_run_history.py",
             "get_metrics.py",
             "get_training_plan.py",
             "prepare_activities_for_coach.py",
@@ -1219,7 +1223,11 @@ def _run_week_pipeline(lookback_days: int, athlete_id: str, api_key: str, span) 
                         ensure_ascii=False,
                     )
                 per_script_env = dict(base_env)
-                if script in {"prepare_activities_for_coach.py", "fueling_analysis.py"}:
+                if script in {
+                    "get_run_history.py",
+                    "prepare_activities_for_coach.py",
+                    "fueling_analysis.py",
+                }:
                     per_script_env["LOOKBACK_DAYS"] = str(lookback_days)
                 ok, output, return_code = _run_script(
                     script,
@@ -1272,6 +1280,7 @@ def _run_week_pipeline(lookback_days: int, athlete_id: str, api_key: str, span) 
             planned_workouts_data = _load_json_file(
                 tmp_proc_path / f"planned_workouts_{monday_str}.json"
             )
+            run_history = _load_json_file(run_history_file(tmp_proc_path, today))
 
             # Keep readiness metrics in week_summary only (no duplication in metrics).
             ctl = None
@@ -1317,6 +1326,7 @@ def _run_week_pipeline(lookback_days: int, athlete_id: str, api_key: str, span) 
             )
             activities, fueling_data = _merge_fueling_into_activities(activities, fueling_data)
             activities = annotate_strength_phases(activities, strength_history)
+            activities = annotate_run_status(activities, run_history)
             activities = annotate_hard_sessions(
                 activities,
                 current_ctl=week_data.get("ctl"),
@@ -1329,9 +1339,12 @@ def _run_week_pipeline(lookback_days: int, athlete_id: str, api_key: str, span) 
                 "current_date": today.isoformat(),
                 "metrics": metrics,
                 "week_summary": week_data,
-                "training_load_history": _merge_training_load_history(
-                    plan_data.get("training_load_history") if isinstance(plan_data, dict) else [],
-                    readiness_history if isinstance(readiness_history, list) else [],
+                "training_load_history": add_run_load_history(
+                    _merge_training_load_history(
+                        plan_data.get("training_load_history") if isinstance(plan_data, dict) else [],
+                        readiness_history if isinstance(readiness_history, list) else [],
+                    ),
+                    run_history,
                 ),
                 "activities": activities,
                 "fueling_analysis": fueling_data,

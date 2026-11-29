@@ -29,6 +29,10 @@ prepare_week_for_coach = _load_module(
     "prepare_week_for_coach_readiness_script",
     "scripts/prepare_week_for_coach.py",
 )
+prepare_activities = _load_module(
+    "prepare_activities_readiness_script",
+    "scripts/prepare_activities_for_coach.py",
+)
 week_data_schema = _load_module(
     "week_data_schema_model",
     "src/intervals_icu/week_data_schema.py",
@@ -457,6 +461,224 @@ class WeekSummaryReadinessFieldTests(unittest.TestCase):
         reason_index = keys.index("training_distribution_reason")
         self.assertEqual(keys[reason_index + 1], "is_hard_session")
         self.assertNotIn("is_hard_session", activities[0])
+
+    def test_run_intensity_distribution_is_hard_without_load_gate(self):
+        cases = (
+            ("Run", "Threshold", 44, None, True),
+            ("TrailRun", "Threshold", 12, None, True),
+            ("VirtualRun", "HIIT", 20, None, True),
+            ("Run", "Polarized", 20, None, True),
+            ("Run", "Base", 30, None, False),
+            ("Run", "Pyramidal", 30, None, False),
+            ("Run", "Base", 30, 7, True),
+            ("Run", "Base", 125, None, True),
+            ("Ride", "Threshold", 44, None, False),
+            ("VirtualRide", "Threshold", 44, None, False),
+            ("Ride", "Threshold", 50, None, True),
+            ("Ride", "Threshold", 44, 7, True),
+        )
+        for activity_type, distribution, training_load, rpe, expected in cases:
+            with self.subTest(
+                type=activity_type, distribution=distribution, load=training_load, rpe=rpe
+            ):
+                activity = {
+                    "type": activity_type,
+                    "training_distribution": distribution,
+                    "training_load": training_load,
+                    "rpe": rpe,
+                }
+
+                self.assertIs(analyze_week.is_hard_session(activity, current_ctl=50), expected)
+
+    def test_easy_run_with_auto_lap_intervals_is_not_a_hard_session(self):
+        easy_run = {
+            "type": "Run",
+            "training_distribution": "Base",
+            "training_distribution_reason": "Z1+2 96.0% >= 85%",
+            "training_load": 38,
+            "rpe": None,
+            "interval_summary": ["8x 6m02s 138bpm"],
+        }
+
+        annotated = prepare_week_for_coach.annotate_hard_sessions([easy_run], current_ctl=50)
+
+        self.assertIs(annotated[0]["is_hard_session"], False)
+
+    def test_threshold_run_yesterday_sets_hard_session_recency_on_both_paths(self):
+        as_of = date(2026, 11, 29)
+        hr_zone_times = [1300, 250, 250, 700, 100, 0, 0]
+        raw_run = {
+            "id": "run",
+            "type": "Run",
+            "start_date_local": "2026-11-28T16:30:00",
+            "moving_time": 2600,
+            "icu_training_load": 44,
+            "icu_zone_times": None,
+            "icu_hr_zone_times": hr_zone_times,
+        }
+        raw_hard_ride = {
+            "id": "ride",
+            "type": "Ride",
+            "start_date_local": "2026-11-25T10:00:00",
+            "moving_time": 3000,
+            "icu_training_load": 90,
+            "icu_zone_times": [{"id": "Z1", "secs": 2000}, {"id": "Z5", "secs": 1000}],
+        }
+
+        for raw_activities in ([raw_run], [raw_hard_ride, raw_run]):
+            with self.subTest(activities=[activity["id"] for activity in raw_activities]):
+                recency = analyze_week.compute_recency_fields(raw_activities, as_of, 50)
+                exported = [
+                    prepare_activities.extract_fields(activity) for activity in raw_activities
+                ]
+                summary = {"ctl": 50}
+                prepare_week_for_coach._update_hard_session_recency(summary, exported, as_of)
+
+                self.assertEqual(recency["days_since_last_hard_session"], 1)
+                self.assertEqual(summary["days_since_last_hard_session"], 1)
+
+        exported_run = prepare_activities.extract_fields(raw_run)
+        self.assertEqual(exported_run["training_distribution"], "Threshold")
+        self.assertEqual(analyze_week._infer_distribution_label(raw_run), "Threshold")
+        self.assertIs(
+            prepare_week_for_coach.annotate_hard_sessions([exported_run], current_ctl=50)[0][
+                "is_hard_session"
+            ],
+            True,
+        )
+        self.assertEqual(
+            analyze_week.compute_recency_fields([raw_hard_ride, raw_run], as_of, 50)[
+                "days_since_last_hiit"
+            ],
+            4,
+        )
+
+        same_zones_as_ride = {**raw_run, "type": "Ride"}
+        self.assertIsNone(
+            analyze_week.compute_recency_fields([same_zones_as_ride], as_of, 50)[
+                "days_since_last_hard_session"
+            ]
+        )
+        self.assertIs(
+            prepare_week_for_coach.annotate_hard_sessions(
+                [prepare_activities.extract_fields(same_zones_as_ride)], current_ctl=50
+            )[0]["is_hard_session"],
+            False,
+        )
+
+    def test_hard_session_reason_names_the_deciding_rule(self):
+        returning_run = {
+            "type": "Run",
+            "training_distribution": "Base",
+            "training_load": 30,
+            "run_status_before": "returning",
+        }
+        cases = (
+            ({"type": "Ride", "training_distribution": "HIIT", "training_load": 40}, "intensity"),
+            ({"type": "Ride", "training_distribution": "Polarized", "training_load": 40}, "intensity"),
+            ({"type": "Ride", "training_distribution": "Threshold", "training_load": 60}, "intensity"),
+            ({"type": "Run", "training_distribution": "Threshold", "training_load": 44}, "intensity"),
+            ({"type": "Ride", "training_distribution": "Base", "training_load": 40, "rpe": 7}, "rpe"),
+            ({"type": "Ride", "training_distribution": "Threshold", "training_load": 44, "rpe": 8}, "rpe"),
+            ({"type": "Ride", "training_distribution": "Base", "training_load": 125}, "load"),
+            ({"type": "WeightTraining", "strength_phase": "maximum"}, "strength_maximum"),
+            ({"type": "WeightTraining", "tags": ["strength-maximum"]}, "strength_maximum"),
+            (returning_run, "returning_run"),
+            # Precedence: intensity > rpe > load > returning_run.
+            ({**returning_run, "training_distribution": "Threshold"}, "intensity"),
+            ({**returning_run, "rpe": 8}, "rpe"),
+            ({**returning_run, "training_load": 125}, "load"),
+            (
+                {"type": "Ride", "training_distribution": "HIIT", "training_load": 300, "rpe": 9},
+                "intensity",
+            ),
+            ({"type": "Ride", "training_distribution": "Base", "training_load": 300, "rpe": 9}, "rpe"),
+            # Not hard.
+            ({"type": "Ride", "training_distribution": "Base", "training_load": 40}, None),
+            ({"type": "Ride", "training_distribution": "Threshold", "training_load": 44}, None),
+            ({"type": "Run", "training_distribution": "Base", "training_load": 30}, None),
+            ({**returning_run, "run_status_before": None}, None),
+            ({**returning_run, "type": "Ride"}, None),
+            (
+                {"type": "WeightTraining", "strength_phase": "adaptation", "training_load": 300, "rpe": 9},
+                None,
+            ),
+            (
+                {"type": "WeightTraining", "tags": ["strength-maximum"], "strength_phase": "maintenance"},
+                None,
+            ),
+        )
+        for activity, expected in cases:
+            with self.subTest(activity=activity):
+                self.assertEqual(
+                    prepare_week_for_coach.annotate_hard_sessions([activity], current_ctl=50)[0][
+                        "hard_session_reason"
+                    ],
+                    expected,
+                )
+                self.assertIs(
+                    analyze_week.is_hard_session(activity, current_ctl=50),
+                    expected is not None,
+                )
+
+    def test_annotate_hard_sessions_places_reason_next_to_flag(self):
+        activities = [
+            {
+                "type": "Run",
+                "date": "2026-11-28",
+                "training_distribution": "Base",
+                "training_distribution_reason": "Z1+2 96.0% >= 85%",
+                "training_load": 30,
+                "run_status_before": "returning",
+                "is_hard_session": False,
+                "hard_session_reason": "intensity",
+            },
+            {"type": "WeightTraining", "date": "2026-11-27", "tags": ["strength-adaptation"]},
+        ]
+
+        annotated = prepare_week_for_coach.annotate_hard_sessions(activities, current_ctl=50)
+
+        keys = list(annotated[0])
+        self.assertEqual(keys[keys.index("is_hard_session") + 1], "hard_session_reason")
+        self.assertEqual(keys[keys.index("is_hard_session") - 1], "training_distribution_reason")
+        self.assertEqual(keys.count("hard_session_reason"), 1)
+        self.assertEqual(
+            (annotated[0]["is_hard_session"], annotated[0]["hard_session_reason"]),
+            (True, "returning_run"),
+        )
+        self.assertEqual(
+            (annotated[1]["is_hard_session"], annotated[1]["hard_session_reason"]),
+            (False, None),
+        )
+        self.assertEqual(list(annotated[1])[-2:], ["is_hard_session", "hard_session_reason"])
+        from intervals_icu.week_data_schema import Activity
+
+        for activity in annotated:
+            Activity.model_validate(activity)
+
+        summary = {"ctl": 50}
+        prepare_week_for_coach._update_hard_session_recency(
+            summary, annotated, date(2026, 11, 29)
+        )
+        self.assertEqual(summary["days_since_last_hard_session"], 1)
+
+    def test_only_a_returning_status_makes_an_easy_run_hard(self):
+        easy_run = {"type": "Run", "training_distribution": "Base", "training_load": 30}
+        cases = (
+            ({**easy_run, "run_status_before": "returning"}, True),
+            ({**easy_run, "run_status_before": "building"}, False),
+            ({**easy_run, "run_status_before": "established"}, False),
+            (easy_run, False),
+            ({**easy_run, "type": "Ride", "run_status_before": "returning"}, False),
+            (
+                {**easy_run, "type": "Ride", "training_distribution": "Threshold",
+                 "training_load": 60, "run_status_before": "established"},
+                True,
+            ),
+        )
+        for activity, expected in cases:
+            with self.subTest(activity=activity):
+                self.assertIs(analyze_week.is_hard_session(activity, current_ctl=50), expected)
 
     def test_fueling_form_prioritizes_durability_limited_flag(self):
         fueling_data = {
