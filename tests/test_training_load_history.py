@@ -213,7 +213,7 @@ class TrainingLoadHistoryTests(unittest.TestCase):
             },
         )
 
-    def test_run_totals_are_added_per_iso_week_without_touching_ride_fields(self):
+    def test_run_totals_are_added_per_iso_week_without_changing_ride_achievement(self):
         merged = prepare_week_for_coach.merge_training_load_history(
             [
                 {
@@ -226,9 +226,9 @@ class TrainingLoadHistoryTests(unittest.TestCase):
                 {
                     "week_starting": "2026-11-16",
                     "week_type": "NORMAL",
-                    "weekly_load_target": 400,
-                    "total_training_load": 500,
-                    "achievement_pct": 125.0,
+                    "weekly_load_target": 327,
+                    "total_training_load": 329,
+                    "achievement_pct": 100.6,
                 },
             ],
             [{
@@ -255,17 +255,41 @@ class TrainingLoadHistoryTests(unittest.TestCase):
 
         self.assertEqual(
             history[1],
-            {**merged[1], "run_load": 57, "run_sessions": 1, "run_time_hours": 1.03},
+            {**merged[1], "ride_load": 329, "total_training_load": 386,
+             "run_load": 57, "run_sessions": 1, "run_time_hours": 1.03},
         )
         self.assertEqual(
-            (history[1]["total_training_load"], history[1]["achievement_pct"]), (500, 125.0)
+            (history[1]["total_training_load"], history[1]["achievement_pct"]), (386, 100.6)
         )
         self.assertEqual(
             history[0],
-            {**merged[0], "run_load": 0, "run_sessions": 0, "run_time_hours": 0.0},
+            {**merged[0], "ride_load": 380, "run_load": 0,
+             "run_sessions": 0, "run_time_hours": 0.0},
         )
         self.assertIsInstance(history[0]["run_time_hours"], float)
         self.assertNotIn("run_load", merged[1])
+
+    def test_ride_achievement_is_calculated_before_run_load_is_added(self):
+        events = [{
+            "category": "TARGET", "start_date_local": "2026-11-16",
+            "type": "Ride", "load_target": 327,
+        }]
+        summaries = {
+            "2026-11-16": {"byCategory": [{"category": "Ride", "training_load": 329}]},
+        }
+        ride_history = get_training_plan.build_training_load_history(
+            events, summaries, date(2026, 11, 23),
+        )
+        history = prepare_week_for_coach.add_run_load_history(ride_history, [{
+            "type": "Run", "start_date_local": "2026-11-22T10:00:00",
+            "moving_time": 3600, "icu_training_load": 57,
+        }])
+        self.assertEqual(
+            {key: history[-1][key] for key in
+             ("ride_load", "run_load", "total_training_load", "achievement_pct")},
+            {"ride_load": 329, "run_load": 57, "total_training_load": 386,
+             "achievement_pct": 100.6},
+        )
 
     def test_run_totals_count_week_boundaries_and_runs_without_load(self):
         runs = [
@@ -287,27 +311,41 @@ class TrainingLoadHistoryTests(unittest.TestCase):
             history,
             [{
                 "week_starting": "2026-11-16",
-                "total_training_load": 0,
+                "ride_load": 0,
+                "total_training_load": 20,
                 "run_load": 20,
                 "run_sessions": 2,
                 "run_time_hours": 1.0,
             }],
         )
 
-    def test_run_totals_are_zero_without_runs_and_left_out_without_a_run_history(self):
+    def test_run_totals_are_zero_without_runs_and_unknown_without_history(self):
         merged = [
-            {"week_starting": "2026-11-09", "total_training_load": 380},
+            {"week_starting": "2026-11-09", "total_training_load": 380.125},
             {"week_starting": "2026-11-16", "total_training_load": 500},
         ]
 
-        self.assertEqual(prepare_week_for_coach.add_run_load_history(merged, None), merged)
+        self.assertEqual(
+            prepare_week_for_coach.add_run_load_history(merged, None),
+            [{**entry, "ride_load": entry["total_training_load"],
+              "total_training_load": None} for entry in merged],
+        )
         self.assertEqual(
             prepare_week_for_coach.add_run_load_history(merged, []),
             [
-                {**entry, "run_load": 0, "run_sessions": 0, "run_time_hours": 0.0}
+                {**entry, "ride_load": entry["total_training_load"],
+                 "run_load": 0, "run_sessions": 0, "run_time_hours": 0.0}
                 for entry in merged
             ],
         )
+
+    def test_readiness_only_week_has_unknown_ride_and_total_load(self):
+        history = prepare_week_for_coach.add_run_load_history(
+            [{"week_starting": "2026-11-16", "ctl": 50}], [],
+        )
+        self.assertEqual(history[0]["ride_load"], None)
+        self.assertEqual(history[0]["total_training_load"], None)
+        self.assertEqual(history[0]["run_load"], 0)
 
     def test_run_history_covers_every_training_load_history_week(self):
         oldest_week_start_age_days = get_training_plan.TRAINING_LOAD_HISTORY_WEEKS * 7 + 6
@@ -357,7 +395,8 @@ class TrainingLoadHistoryTests(unittest.TestCase):
 
         self.assertEqual(
             payload["training_load_history"],
-            [{**ride_entry, "run_load": 57, "run_sessions": 1, "run_time_hours": 1.03}],
+            [{**ride_entry, "ride_load": 500, "total_training_load": 557,
+              "run_load": 57, "run_sessions": 1, "run_time_hours": 1.03}],
         )
 
 

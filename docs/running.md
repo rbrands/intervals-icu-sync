@@ -121,9 +121,10 @@ the same run history file (no additional API request). Weeks without runs
 carry `0` / `0` / `0.0`; the keys are missing when no run history file exists.
 
 These three fields use ISO weeks, because `training_load_history` is a list of
-ISO weeks; only the status rules use rolling windows. `total_training_load`,
-`weekly_load_target`, and `achievement_pct` stay Ride-only: the weekly target
-is a Ride target, and runs must never fill it.
+ISO weeks; only the status rules use rolling windows. `ride_load` and
+`weekly_load_target` are Ride-only, and `achievement_pct` uses `ride_load`;
+`total_training_load` is Ride + Run. If run history is unavailable, the run
+fields are omitted and the combined total is null.
 
 ## Effect on Hard Sessions
 

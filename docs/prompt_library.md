@@ -79,7 +79,11 @@ Regel fuer Sicherheitsgrad:
 - `niedrig` bei `< 0.30`
 
 **Belastungsbilanz**
-- Gesamtbelastung (TSS, Stunden) im Vergleich zur Vorwoche
+- Assess target achievement and Ride comparisons across the four completed
+  weeks in `training_load_history` using `ride_load`; mention `run_load`
+  separately. Never derive Ride load by subtraction from `total_training_load`.
+- Distinguish a single-week outlier from a repeated over- or under-target pattern.
+- Compare the current week's load (TSS, hours) with the recent pattern.
 - Entwicklung von CTL, ATL und Form (TSB)
 - Bewertung: War die Woche zu hoch, angemessen oder zu leicht dosiert?
 
@@ -109,7 +113,22 @@ Regel fuer Sicherheitsgrad:
   lassen, damit die Phase verfolgt werden kann. Keine Warnung daraus machen.
 
 **Running**
-- Nur wenn `week_summary.running` nicht null ist: Laufstatus, harte Läufe mit ihrem `hard_session_reason` und der Lauf-Belastungstrend (`runs_per_7d_last_6`, `run_minutes_per_7d_last_6`); sonst nichts zum Laufen sagen.
+- Skip this section when `week_summary.running` is null and
+  `week_summary.run_sessions == 0`. Otherwise, report available data; do not
+  infer a missing status or trend.
+- Describe `week_summary.running.status` in plain words and the trend in
+  `runs_per_7d_last_6` / `run_minutes_per_7d_last_6`.
+- For each run in the window, report easy or hard using `is_hard_session` and
+  `hard_session_reason`, and its `run_status_before`. Flag an intensity or
+  RPE run during returning/building as premature.
+- Describe placement relative to ride key sessions and strength, including
+  same-day sessions and runs the day before a hard ride.
+- If any run has `load_source: "hr"`, state once that run load is heart-rate
+  based and under-reads short intervals.
+- Do not comment on missing pace threshold, decoupling, DFA a1, W', power data,
+  or fueling for runs. Do not mention run settings; data quality reports gaps.
+- Give one concrete recommendation for next week's run frequency and easy/hard
+  balance; do not prescribe a run workout.
 
 **Fueling**
 - Durchschnittliche Carb-Aufnahme pro Stunde
@@ -146,7 +165,11 @@ Confidence level rule:
 - `low` when `< 0.30`
 
 **Load Balance**
-- Total load (TSS, hours) compared to the previous week
+- Assess target achievement and Ride comparisons across the four completed
+  weeks in `training_load_history` using `ride_load`; mention `run_load`
+  separately. Never derive Ride load by subtraction from `total_training_load`.
+- Distinguish a single-week outlier from a repeated over- or under-target pattern
+- Compare the current week's load (TSS, hours) with the recent pattern
 - Development of CTL, ATL, and form (TSB)
 - Assessment: Was the week overdone, appropriate, or too light?
 
@@ -175,7 +198,22 @@ Confidence level rule:
   reported by the data quality check, not by the analysis.
 
 **Running**
-- Only when `week_summary.running` is not null: running status, hard runs with their `hard_session_reason`, and the run load trend (`runs_per_7d_last_6`, `run_minutes_per_7d_last_6`); otherwise say nothing about running.
+- Skip this section when `week_summary.running` is null and
+  `week_summary.run_sessions == 0`. Otherwise, report available data; do not
+  infer a missing status or trend.
+- Describe `week_summary.running.status` in plain words and the trend in
+  `runs_per_7d_last_6` / `run_minutes_per_7d_last_6`.
+- For each run in the window, report easy or hard using `is_hard_session` and
+  `hard_session_reason`, and its `run_status_before`. Flag an intensity or
+  RPE run during returning/building as premature.
+- Describe placement relative to ride key sessions and strength, including
+  same-day sessions and runs the day before a hard ride.
+- If any run has `load_source: "hr"`, state once that run load is heart-rate
+  based and under-reads short intervals.
+- Do not comment on missing pace threshold, decoupling, DFA a1, W', power data,
+  or fueling for runs. Do not mention run settings; data quality reports gaps.
+- Give one concrete recommendation for next week's run frequency and easy/hard
+  balance; do not prescribe a run workout.
 
 **Fueling**
 - Average carb intake per hour

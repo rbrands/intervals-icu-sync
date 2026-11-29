@@ -319,21 +319,22 @@ value is missing or no previous exported activity exists.
 - Top-level array containing the last four completed ISO calendar weeks, oldest first.
 - `weekly_load_target`: Ride load target from the intervals.icu TARGET event;
   null when no target exists for that week.
-- `total_training_load`: server-side aggregated Ride training load from the
-  intervals.icu athlete summary; zero when the week has no Ride load. It is
-  Ride-only here, while `week_summary.total_training_load` is Ride+Run; do
-  not compare the two directly.
-- `achievement_pct`: `total_training_load / weekly_load_target * 100`, rounded
+- `ride_load`: Ride training load from the intervals.icu athlete summary;
+  zero when the week has no Ride load.
+- `total_training_load`: `ride_load + run_load`, excluding strength and other
+  sports, like `week_summary.total_training_load`. Null if Ride load or run
+  history is unavailable; do not infer Ride load by subtraction.
+- `achievement_pct`: `ride_load / weekly_load_target * 100`, rounded
   to one decimal; null when no positive target exists. Target and achievement
   are Ride-only: runs never count toward the weekly target.
 - `run_load` / `run_sessions` / `run_time_hours`: training load, number, and
   duration in hours of the runs (`Run`, `TrailRun`, `VirtualRun`) in that ISO
   week; `0` / `0` / `0.0` when the week has no run. They are reported next to
-  the Ride values and are not included in `total_training_load` or
+  the Ride values and included in `total_training_load` but not
   `achievement_pct`. The keys are missing when the run history is unavailable.
 - `ctl` / `atl`: last available daily fitness and fatigue values in the week.
   They include all sports (rides, runs, and other activities with training
-  load), unlike the Ride-only `total_training_load`.
+  load), including strength and sports excluded from `total_training_load`.
 - `form_absolute` / `form_pct` / `form_percent_display`: form values calculated
   identically to `week_summary`: `ctl - atl`, `(ctl - atl) / ctl`, and the
   percentage display value. They are null when the underlying wellness data is

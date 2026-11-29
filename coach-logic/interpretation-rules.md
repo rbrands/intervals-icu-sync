@@ -245,7 +245,8 @@ Diagnostic signals:
 - Load: run `training_load` is not equivalent to ride load: it omits the
   muscular/impact cost. Never trade it 1:1 against ride load or count it
   toward the Ride target. `ctl`/`atl` include runs;
-  `training_load_history.total_training_load` is Ride-only, `run_load` separate.
+  `training_load_history.ride_load` is Ride-only, `run_load` is separate, and
+  `total_training_load` combines both.
 - Heart rate: judge run heart rate and zones against `metrics.run.lthr`,
   never against the top-level (cycling) `lthr`.
 - `load_source: "hr"`: load is estimated from heart rate and under-reads short
@@ -257,8 +258,9 @@ Diagnostic signals:
 - Status (`week_summary.running.status`, `activities[].run_status_before`):
   `returning` = first runs after a break, every run is muscularly demanding
   regardless of load; `building` = running regularly for a short time,
-  tolerance still limited; `established` = stable running routine; block
-  null = no recent running, say nothing about running. `run_status_before`
+  tolerance still limited; `established` = stable running routine. If the
+  block is null and there are no run sessions, say nothing about running.
+  `run_status_before`
   is the state before that run and may differ from the current status.
 - `hard_session_reason: "returning_run"`: hard for day spacing and readiness
   only; not an intensity session.

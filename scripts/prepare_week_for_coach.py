@@ -263,14 +263,25 @@ def annotate_run_status(activities: list[dict], run_history: object) -> list[dic
 
 
 def add_run_load_history(load_history: list[dict], run_history: object) -> list[dict]:
-    """Add run_load, run_sessions and run_time_hours to training_load_history entries.
+    """Combine Ride and Run loads while keeping Ride target achievement unchanged.
 
-    The Ride-only total_training_load, weekly_load_target and achievement_pct
-    stay untouched. Unchanged without a run history.
+    A missing run history or Ride load leaves the combined total unknown.
     """
-    if not isinstance(run_history, list):
-        return load_history
-    return add_weekly_run_totals(load_history, run_history)
+    history = (
+        add_weekly_run_totals(load_history, run_history)
+        if isinstance(run_history, list) else load_history
+    )
+    result = []
+    for entry in history:
+        ride_load = entry.get("ride_load", entry.get("total_training_load"))
+        run_load = entry.get("run_load") if isinstance(run_history, list) else None
+        total = (
+            ride_load + run_load
+            if isinstance(ride_load, (int, float)) and isinstance(run_load, (int, float))
+            else None
+        )
+        result.append({**entry, "ride_load": ride_load, "total_training_load": total})
+    return result
 
 
 def _update_hard_session_recency(week_summary: dict, activities: list[dict], as_of: date) -> None:

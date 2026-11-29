@@ -832,8 +832,11 @@ public class TrainingLoadHistoryEntryDto
     [JsonPropertyName("weekly_load_target")]
     public double? WeeklyLoadTarget { get; set; }
 
+    [JsonPropertyName("ride_load")]
+    public double? RideLoad { get; set; }
+
     [JsonPropertyName("total_training_load")]
-    public double TotalTrainingLoad { get; set; }
+    public double? TotalTrainingLoad { get; set; }
 
     [JsonPropertyName("achievement_pct")]
     public double? AchievementPct { get; set; }

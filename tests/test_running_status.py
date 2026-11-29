@@ -468,7 +468,13 @@ class RunStatusMcpPipelineTests(unittest.TestCase):
         last_monday = monday - timedelta(weeks=1)
         files = {
             f"coach_input_{monday.isoformat()}.json": [exported_run],
-            f"run_history_{today.isoformat()}.json": _history(0, as_of=today),
+            f"run_history_{today.isoformat()}.json": _history(0, as_of=today) + [{
+                "id": "previous-run",
+                "type": "Run",
+                "start_date_local": f"{last_monday.isoformat()}T07:00:00",
+                "moving_time": 3600,
+                "icu_training_load": 57,
+            }],
             f"training_plan_{today.isoformat()}.json": {
                 "training_load_history": [
                     {"week_starting": last_monday.isoformat(), "total_training_load": 300}
@@ -515,10 +521,11 @@ class RunStatusMcpPipelineTests(unittest.TestCase):
                     payload["training_load_history"],
                     [{
                         "week_starting": last_monday.isoformat(),
-                        "total_training_load": 300,
-                        "run_load": 0,
-                        "run_sessions": 0,
-                        "run_time_hours": 0.0,
+                        "ride_load": 300,
+                        "total_training_load": 357,
+                        "run_load": 57,
+                        "run_sessions": 1,
+                        "run_time_hours": 1.0,
                     }],
                 )
 

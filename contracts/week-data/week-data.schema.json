@@ -3071,6 +3071,21 @@
           "default": null,
           "title": "Weekly Load Target"
         },
+        "ride_load": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ride Load"
+        },
         "total_training_load": {
           "anyOf": [
             {
@@ -3078,6 +3093,9 @@
             },
             {
               "type": "integer"
+            },
+            {
+              "type": "null"
             }
           ],
           "title": "Total Training Load"

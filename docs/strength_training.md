@@ -131,12 +131,12 @@ Derived from `strength_history` (and the current week's activities):
 
 ### 3.4 Load accounting
 
-Current behaviour: `training_load_history` carries the Ride-only sum per sport category from the athlete summary; `week_summary` carries the total of
-all exported activities. These two are not directly comparable today, and strength would make the gap visible.
+`training_load_history` and `week_summary` both report Ride + Run in
+`total_training_load`; strength is reported separately and excluded.
 
-- `week_summary`: keep `total_training_load` (sport-agnostic, CTL-relevant). Add `ride_load`, `run_load`, `strength_load` and matching `ride_time_hours` / `run_time_hours` / `strength_time_hours` and session counts, computed from `activities[]`.
+- `week_summary`: `total_training_load` covers rides and runs. The `ride_load`, `run_load`, `strength_load` and matching `ride_time_hours` / `run_time_hours` / `strength_time_hours` and session counts are computed from `activities[]`.
 - `achievement_pct` in `week_summary` is computed from `ride_load`, so the current week matches `training_load_history`.
-- `training_load_history`: unchanged.
+- `training_load_history`: `ride_load` is Ride-only, `run_load` is separate, and `total_training_load` combines them.
 - `check_plan_tss` (local and MCP): sum only entries whose `activity_type` is a ride type (`Ride`, `VirtualRide`, `MountainBikeRide`, `GravelRide`
   or absent). `Run*` and `WeightTraining` entries are listed in the result but excluded from `week.total_tss`.
 - `coach-logic/input-schema.md`: correct the `week_summary` description (total of exported activities, not Ride-only) and document the new fields.

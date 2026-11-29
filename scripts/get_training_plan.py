@@ -170,7 +170,7 @@ def build_training_load_history(
             ),
             {},
         )
-        total_training_load = ride_summary.get("training_load") or 0
+        ride_load = ride_summary.get("training_load") or 0
         ride_targets = [
             target
             for target in find_weekly_load_targets(events, week_start)
@@ -179,7 +179,7 @@ def build_training_load_history(
         weekly_load_target = ride_targets[0].get("load_target") if ride_targets else None
         week_type = ride_targets[0].get("week_type", "NORMAL") if ride_targets else "NORMAL"
         achievement_pct = (
-            round(total_training_load / weekly_load_target * 100, 1)
+            round(ride_load / weekly_load_target * 100, 1)
             if weekly_load_target
             else None
         )
@@ -187,7 +187,7 @@ def build_training_load_history(
             "week_starting": week_start.isoformat(),
             "week_type": week_type,
             "weekly_load_target": weekly_load_target,
-            "total_training_load": total_training_load,
+            "total_training_load": ride_load,
             "achievement_pct": achievement_pct,
         })
     return history

@@ -8,6 +8,22 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 class LibraryWorkoutPromptContractTests(unittest.TestCase):
+    def test_weekly_analysis_prompt_uses_ride_history_and_explicit_running_section(self):
+        prompt = render_coach_prompt("weekly_analysis", "en")
+        load_balance = prompt.split("**Load Balance**", 1)[1].split("**Training Quality**", 1)[0]
+        running = prompt.split("**Running**", 1)[1].split("**Fueling**", 1)[0]
+        self.assertIn("ride_load", load_balance)
+        self.assertIn("run_load", load_balance)
+        self.assertIn("subtraction", load_balance)
+        for field in (
+            "week_summary.running", "week_summary.run_sessions", "run_status_before",
+            "is_hard_session", "hard_session_reason", "runs_per_7d_last_6",
+            "run_minutes_per_7d_last_6", "load_source",
+        ):
+            with self.subTest(field=field):
+                self.assertIn(field, running)
+        self.assertIn("run settings", running)
+
     def test_plan_prompt_templates_require_single_batched_lookup_and_fallback(self):
         for prompt_name in (
             "training_plan_generation_manual",

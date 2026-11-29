@@ -417,7 +417,8 @@ class PlannedWorkouts(_SchemaModel):
 class TrainingLoadHistoryEntry(_SchemaModel):
     week_starting: str
     weekly_load_target: float | int | None = None
-    total_training_load: float | int
+    ride_load: float | int | None = None
+    total_training_load: float | int | None
     achievement_pct: float | int | None = None
     ctl: float | int | None = None
     atl: float | int | None = None
