@@ -266,7 +266,7 @@ Diagnostic signals:
   (`hard_session_reason` `intensity` or `rpe` while `run_status_before` is
   `returning` or `building`), and a clear jump (latest `runs_per_7d_last_6` /
   `run_minutes_per_7d_last_6` values rise sharply against the preceding
-  windows, or a run is much longer than `longest_run_minutes_last_28d` suggests).
+  windows).
 - Runs without power have no decoupling, W', power curve or eFTP; do not
   comment on their absence.
 
