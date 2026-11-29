@@ -62,14 +62,18 @@ Evaluate each area below. For each one, report a status (`OK`, `Warning`, or
   interpretations are based on very little data and have low confidence.
 
 **Activity feedback tracking**
-- For non-`WeightTraining` activities in the same lookback window, check `rpe`
-  and `carbs_ingested_g`; both are optional for strength sessions.
-- `OK` if both fields are non-null for every applicable activity, or if only
-  strength activities are present; recorded zero counts.
-- `Missing` if there are no activities at all, or either field is null/absent
-  for all applicable activities.
-- `Warning` otherwise if either field is missing for any applicable activity.
+- In the same lookback window, check `rpe` for rides and runs and
+  `carbs_ingested_g` for rides only. Runs (`Run`, `TrailRun`, `VirtualRun`)
+  are excluded from carbohydrate tracking; both fields are optional for
+  `WeightTraining`. Report both ratios with their own denominators.
+- `OK` if every ride and run has a non-null `rpe` and every ride a non-null
+  `carbs_ingested_g`; recorded zero counts. A window with only runs that all
+  have RPE, or with only strength activities, is `OK`.
+- `Missing` if there are no activities at all, if rides or runs are present
+  and none has `rpe`, or if rides are present and none has `carbs_ingested_g`.
+- `Warning` otherwise if a value is missing for any applicable activity.
 - Impact: subjective exertion and actual fueling cannot be reliably compared with load.
+- Fix: "Record RPE for recent rides and runs and carbohydrate intake for rides."
 
 **Load target history**
 - Check `weekly_load_target` across all entries in `training_load_history`.

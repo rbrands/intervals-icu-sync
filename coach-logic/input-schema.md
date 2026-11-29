@@ -456,6 +456,12 @@ value is missing or no previous exported activity exists.
 
 - `fueling_analysis` now carries aggregate week-level outputs only
   (`weekly_summary`, `recommendations`).
+- Fueling fields exist for rides only. Runs (`Run`, `TrailRun`, `VirtualRun`)
+  and `WeightTraining` carry no `activities[].fueling` block and are not part
+  of `fueling_analysis.weekly_summary` (averages, long-ride and underfueled
+  counts), the recommendations, or `week_summary.fueling_form_analysis`. The
+  raw `carbs_used_g` / `carbs_ingested_g` values may still appear on a run but
+  are not assessed.
 - Per-activity fueling details are nested under `activities[].fueling`.
   - `carbs_classification`: classification of absolute intake rate
     (`carbs_per_hour`).

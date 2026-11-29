@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from analyze_week import _HARD_SESSION_ACTIVITY_TYPES, compute_days_since_last_hard_session
+from intervals_icu.activity_types import FUELING_EXCLUDED_ACTIVITY_TYPES
 from intervals_icu.running import add_weekly_run_totals, annotate_run_status_before
 from intervals_icu.training_readiness import annotate_hard_sessions, compute_training_readiness
 from intervals_icu.strength import (
@@ -570,7 +571,9 @@ def _merge_fueling_into_activities(
 
     merged_activities: list[dict] = []
     for activity in activity_list:
-        if activity.get("type") == "WeightTraining":
+        # Fueling covers rides only; runs and strength get no fueling block
+        # and must not consume a same-day ride's result.
+        if activity.get("type") in FUELING_EXCLUDED_ACTIVITY_TYPES:
             merged_activities.append(dict(activity))
             continue
 

@@ -648,11 +648,13 @@ boundaries; >20% is Missing/inconsistent. For the season plan, require a
 non-empty `phase` for both the current and next week: `OK` when both are
 present, `Warning` when only one is present, and `Missing` when neither is
 present; week entries and day constraints alone do not count. Use the inclusive
-current_date - lookback_days through current_date window, excluding future activities. Also check activity feedback for
-non-WeightTraining activities only (RPE and carbs are optional for strength): OK when
-every applicable activity has non-null rpe and carbs_ingested_g (zero counts) or only strength
-activities are present; Missing when there are no activities at all or either field is missing
-for all applicable activities; Warning for other gaps. Missing feedback limits exertion/fueling comparisons.
+current_date - lookback_days through current_date window, excluding future activities. Also check activity feedback:
+rpe for rides and runs, carbs_ingested_g for rides only (runs are excluded from carbohydrate
+tracking; both are optional for strength). OK when every ride and run has non-null rpe and every
+ride non-null carbs_ingested_g (zero counts), including windows with only runs that have RPE or
+only strength activities; Missing when there are no activities at all, when rides or runs exist
+and none has rpe, or when rides exist and none has carbs_ingested_g; Warning for other gaps.
+Report both ratios with their own denominators. Missing feedback limits exertion/fueling comparisons.
 Strength tagging: Warning (never Missing) when `week_summary.strength.tagging_reminder_needed`
 is true; list eligible exported WeightTraining activities of the current and previous ISO week
 (date, name, id), excluding activity-/plan-resolved sessions and those with
@@ -780,11 +782,12 @@ Evaluate each area below. For each one, report a status (`OK`, `Warning`, or `Mi
 - Impact when `Warning` or `Missing`: recent-load and intensity-distribution interpretations are based on very little data and have low confidence.
 
 **Activity feedback tracking**
-- In the same window, check `rpe` and `carbs_ingested_g` for non-`WeightTraining` activities only; both are optional for strength.
-- `OK` if both are non-null for every applicable activity, or if only strength activities are present; zero counts as recorded.
-- `Missing` if there are no activities at all, or either field is absent/null for all applicable activities.
+- In the same window, check `rpe` for rides and runs and `carbs_ingested_g` for rides only. Runs (`Run`, `TrailRun`, `VirtualRun`) are excluded from carbohydrate tracking; both fields are optional for `WeightTraining`. Report both ratios with their own denominators.
+- `OK` if every ride and run has a non-null `rpe` and every ride a non-null `carbs_ingested_g`; zero counts as recorded. A window with only runs that all have RPE, or with only strength activities, is `OK`.
+- `Missing` if there are no activities at all, if rides or runs are present and none has `rpe`, or if rides are present and none has `carbs_ingested_g`.
 - `Warning` for other gaps.
 - Impact: subjective exertion and actual fueling cannot be reliably compared with load.
+- Fix: "Record RPE for recent rides and runs and carbohydrate intake for rides."
 
 **Load target history**
 - Check `weekly_load_target` across all entries in `training_load_history`.

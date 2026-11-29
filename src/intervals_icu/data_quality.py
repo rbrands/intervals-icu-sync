@@ -224,7 +224,7 @@ _FIXES = {
         "lactate threshold estimate from your watch; refine it after a few weeks of "
         "regular running."
     ),
-    "activity_feedback": "Record RPE and carbohydrate intake for recent ride and run activities.",
+    "activity_feedback": "Record RPE for recent rides and runs and carbohydrate intake for rides.",
     "recent_activity_density": "Check that recent activities are synced and included in the export.",
     "load_target_history": "Add weekly load targets to the season plan for historical comparisons.",
     "strength_untagged": (
@@ -444,28 +444,36 @@ def check_athlete_data(athlete_data: dict[str, Any]) -> QualityReport:
         activity_count=count, window_start=lower.isoformat(), window_end=today.isoformat(),
     ))
     # RPE and carbohydrate intake are optional for strength sessions (decision D6).
-    feedback_activities = [
+    # RPE is expected for rides and runs, carbohydrate intake for rides only.
+    rpe_activities = [
         activity for activity in activities if activity.type != STRENGTH_TYPE
     ]
-    applicable = len(feedback_activities)
-    strength_count = count - applicable
-    rpe_count = sum(activity.rpe is not None for activity in feedback_activities)
-    carbs_count = sum(activity.carbs_ingested_g is not None for activity in feedback_activities)
+    carbs_activities = [
+        activity for activity in rpe_activities if activity.type not in RUN_ACTIVITY_TYPES
+    ]
+    rpe_applicable = len(rpe_activities)
+    carbs_applicable = len(carbs_activities)
+    strength_count = count - rpe_applicable
+    rpe_count = sum(activity.rpe is not None for activity in rpe_activities)
+    carbs_count = sum(activity.carbs_ingested_g is not None for activity in carbs_activities)
+    groups = ((rpe_count, rpe_applicable), (carbs_count, carbs_applicable))
     feedback_status: Status = (
         "Missing" if not count else
-        "OK" if not applicable else
-        "Missing" if not rpe_count or not carbs_count else
-        "OK" if rpe_count == applicable and carbs_count == applicable else "Warning"
+        "Missing" if any(size and not recorded for recorded, size in groups) else
+        "OK" if all(recorded == size for recorded, size in groups) else "Warning"
     )
     checks.append(_check(
         "activity_feedback", feedback_status,
-        f"RPE is recorded for {rpe_count}/{applicable} and carbohydrate intake for "
-        f"{carbs_count}/{applicable} applicable activities (strength activities excluded: "
-        f"{strength_count})." + (
+        f"RPE is recorded for {rpe_count}/{rpe_applicable} applicable activities (rides "
+        f"and runs) and carbohydrate intake for {carbs_count}/{carbs_applicable} rides. "
+        "Runs are excluded from carbohydrate tracking and strength activities from both "
+        f"(strength activities excluded: {strength_count})." + (
             " Subjective exertion and actual fueling cannot be reliably compared with load."
             if feedback_status != "OK" else ""
         ),
-        activity_count=count, applicable_activities=applicable,
+        activity_count=count, applicable_activities=rpe_applicable,
+        rpe_applicable_activities=rpe_applicable,
+        carbs_applicable_activities=carbs_applicable,
         strength_activities_excluded=strength_count,
         rpe_recorded=rpe_count, carbs_recorded=carbs_count,
     ))

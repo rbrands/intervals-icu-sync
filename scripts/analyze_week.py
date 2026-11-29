@@ -897,9 +897,10 @@ def main() -> None:
         activities = annotate_run_status_before(activities, run_history)
     lookback_activities = filter_lookback_activities(activities)
     week_activities = filter_activities(activities)
-    ride_run_activities = [
+    # Fueling is assessed for rides only; runs and strength never feed it.
+    fueling_activities = [
         activity for activity in week_activities
-        if activity.get("type") in _RIDE_RUN_ACTIVITY_TYPES
+        if activity.get("type") in _RIDE_ACTIVITY_TYPES
     ]
     training_plan = load_training_plan(date.today())
     athlete_metrics = load_metrics()
@@ -925,7 +926,7 @@ def main() -> None:
         else:
             save_json(form, None, monday)
         sys.exit(0)
-    fueling_data = load_fueling(monday) if ride_run_activities else {}
+    fueling_data = load_fueling(monday) if fueling_activities else {}
     metrics = compute_metrics(
         week_activities,
         athlete_metrics.get("ctl"),
@@ -938,8 +939,8 @@ def main() -> None:
     if run_history is not None:
         metrics["running"] = build_running_summary(run_history, date.today())
     fueling_form = (
-        analyse_fueling_form(form["form_pct"], fueling_data, ride_run_activities, training_plan)
-        if fueling_data and ride_run_activities
+        analyse_fueling_form(form["form_pct"], fueling_data, fueling_activities, training_plan)
+        if fueling_data and fueling_activities
         else None
     )
     print_report(metrics, athlete_metrics, fueling_form, training_plan)

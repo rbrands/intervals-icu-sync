@@ -33,6 +33,7 @@ prepare_activities = _load_module(
 )
 prepare_week = _load_module("prepare_week_running_script", "scripts/prepare_week_for_coach.py")
 get_run_history = _load_module("get_run_history_script", "scripts/get_run_history.py")
+fueling_analysis = _load_module("fueling_analysis_running_script", "scripts/fueling_analysis.py")
 
 AS_OF = date(2026, 11, 29)  # a Sunday
 
@@ -236,22 +237,26 @@ class RunHistoryFetchTests(unittest.TestCase):
         self.assertEqual(saved, rows)
 
 
+def _run_analyze_week(processed: Path, raw_activities: list[dict]) -> dict:
+    """Run analyze_week.py's own main() and return the week summary it saved."""
+    monday = date.today() - timedelta(days=date.today().weekday())
+    with (
+        patch.object(analyze_week, "OUTPUT_DIR", processed),
+        patch.object(analyze_week, "load_data", return_value=raw_activities),
+        patch.object(analyze_week, "load_metrics", return_value={"ctl": 50, "atl": 50}),
+        patch.object(analyze_week, "load_training_plan", return_value=[]),
+        patch("builtins.print"),
+    ):
+        try:
+            analyze_week.main()
+        except SystemExit:
+            pass
+    return json.loads((processed / f"week_summary_{monday.isoformat()}.json").read_text())
+
+
 class ReturningRunHardSessionTests(unittest.TestCase):
     def _run_raw_path(self, processed: Path, raw_activities: list[dict]) -> dict:
-        """Run analyze_week.py's own main() and return the week summary it saved."""
-        monday = date.today() - timedelta(days=date.today().weekday())
-        with (
-            patch.object(analyze_week, "OUTPUT_DIR", processed),
-            patch.object(analyze_week, "load_data", return_value=raw_activities),
-            patch.object(analyze_week, "load_metrics", return_value={"ctl": 50, "atl": 50}),
-            patch.object(analyze_week, "load_training_plan", return_value=[]),
-            patch("builtins.print"),
-        ):
-            try:
-                analyze_week.main()
-            except SystemExit:
-                pass
-        return json.loads((processed / f"week_summary_{monday.isoformat()}.json").read_text())
+        return _run_analyze_week(processed, raw_activities)
 
     def _run_exported_path(self, processed: Path, raw_activities: list[dict]) -> dict:
         """Export the activities and consolidate them with the saved week summary."""
@@ -343,6 +348,110 @@ class ReturningRunHardSessionTests(unittest.TestCase):
         self.assertIsNone(raw_summary["running"])
 
 
+class RunFuelingScopeTests(unittest.TestCase):
+    def _exported(self, activity_type: str, name: str, **overrides) -> dict:
+        activity = {
+            "type": activity_type,
+            "date": date.today().isoformat(),
+            "name": name,
+            "duration_hours": 3,
+            "carbs_ingested_g": 90,
+            "carbs_used_g": 300,
+            "decoupling": 11,
+            "rpe": 8,
+            "tags": [],
+        }
+        activity.update(overrides)
+        return activity
+
+    def test_runs_are_excluded_from_fueling_analysis_and_weekly_numbers(self):
+        ride = self._exported("Ride", "Long ride")
+        runs = [
+            self._exported(run_type, f"Long {run_type}", carbs_ingested_g=0)
+            for run_type in ("Run", "TrailRun", "VirtualRun")
+        ]
+
+        def weekly(activities):
+            analyses = [
+                fueling_analysis.analyze_activity(activity)
+                for activity in fueling_analysis._filter_by_lookback(activities)
+            ]
+            summary = fueling_analysis.summarize_week(analyses)
+            return analyses, summary, fueling_analysis._build_recommendations(analyses, summary)
+
+        ride_only = weekly([ride])
+        with_runs = weekly([runs[0], ride, *runs[1:]])
+
+        self.assertEqual(with_runs, ride_only)
+        self.assertEqual([analysis["name"] for analysis in with_runs[0]], ["Long ride"])
+        self.assertEqual(with_runs[1]["number_of_long_rides"], 1)
+        self.assertEqual(with_runs[1]["number_of_underfueled_sessions"], 1)
+        self.assertEqual(fueling_analysis._filter_by_lookback(runs), [])
+        for run in runs:
+            self.assertIsNone(fueling_analysis.classify_ride(run))
+
+    def test_consolidation_attaches_no_fueling_block_to_runs(self):
+        activities = [
+            {"type": "Run", "date": "2026-11-28", "name": "Run"},
+            {"type": "Ride", "date": "2026-11-28", "name": "Ride"},
+            {"type": "TrailRun", "date": "2026-11-27", "name": "Trail"},
+        ]
+        fueling = {
+            "activities": [
+                {"date": "2026-11-28", "name": "Ride", "fueling_status": "fueling required"}
+            ],
+            "weekly_summary": {"avg_carbs_per_hour": 60},
+        }
+
+        merged, cleaned = prepare_week._merge_fueling_into_activities(activities, fueling)
+
+        self.assertNotIn("fueling", merged[0])
+        self.assertEqual(merged[1]["fueling"], {"fueling_status": "fueling required"})
+        self.assertNotIn("fueling", merged[2])
+        self.assertEqual(cleaned, {"weekly_summary": {"avg_carbs_per_hour": 60}})
+
+    def test_fueling_form_analysis_ignores_runs(self):
+        today = date.today()
+        monday = today - timedelta(days=today.weekday())
+        fueling_file = {
+            "weekly_summary": {
+                "avg_carbs_per_hour": 30,
+                "number_of_underfueled_sessions": 1,
+                "number_of_long_rides": 1,
+                "avg_fueling_ratio": 0.3,
+            },
+            "activities": [{"name": "Long ride", "carbs_per_hour": 30}],
+        }
+        ride = {
+            "id": "ride",
+            "type": "Ride",
+            "source": "GARMIN_CONNECT",
+            "name": "Long ride",
+            "start_date_local": f"{today.isoformat()}T09:00:00",
+            "moving_time": 3 * 3600,
+            "icu_training_load": 120,
+            "icu_zone_times": [{"id": "Z1", "secs": 9000}, {"id": "Z2", "secs": 1800}],
+            "decoupling": 9.5,
+        }
+        run = _easy_raw_run(today, name="Long ride", moving_time=3 * 3600, decoupling=12)
+
+        results = {}
+        for label, raw_activities in (("ride", [ride]), ("both", [ride, run]), ("run", [run])):
+            with tempfile.TemporaryDirectory() as tmpdir:
+                processed = Path(tmpdir)
+                (processed / f"fueling_analysis_{monday.isoformat()}.json").write_text(
+                    json.dumps(fueling_file)
+                )
+                results[label] = _run_analyze_week(processed, raw_activities)
+
+        self.assertTrue(results["ride"]["fueling_form_analysis"]["durability_limited_by_fueling"])
+        self.assertEqual(
+            results["both"]["fueling_form_analysis"], results["ride"]["fueling_form_analysis"]
+        )
+        self.assertNotIn("fueling_form_analysis", results["run"])
+        self.assertEqual(results["run"]["run_sessions"], 1)
+
+
 class RunStatusMcpPipelineTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -400,6 +509,7 @@ class RunStatusMcpPipelineTests(unittest.TestCase):
                 self.assertEqual(run["run_status_before"], "returning")
                 self.assertIs(run["is_hard_session"], True)
                 self.assertEqual(run["hard_session_reason"], "returning_run")
+                self.assertNotIn("fueling", run)
                 self.assertNotIn("run_history", payload)
                 self.assertEqual(
                     payload["training_load_history"],
