@@ -88,16 +88,30 @@ def _activity_date(activity: dict) -> date | None:
 
 def _minutes(activity: dict) -> float:
     moving_time = activity.get("moving_time")
-    if isinstance(moving_time, bool) or not isinstance(moving_time, (int, float)):
+    if (
+        isinstance(moving_time, bool)
+        or not isinstance(moving_time, (int, float))
+        or not 0 <= moving_time < float("inf")
+    ):
         return 0.0
-    return max(float(moving_time), 0.0) / 60
+    try:
+        return float(moving_time) / 60
+    except OverflowError:
+        return 0.0
 
 
 def _load(activity: dict) -> float:
     load = activity.get("icu_training_load")
-    if isinstance(load, bool) or not isinstance(load, (int, float)):
+    if (
+        isinstance(load, bool)
+        or not isinstance(load, (int, float))
+        or not -float("inf") < load < float("inf")
+    ):
         return 0.0
-    return float(load)
+    try:
+        return float(load)
+    except OverflowError:
+        return 0.0
 
 
 def run_sessions(activities: Iterable[object]) -> list[tuple[date, float, float]]:
