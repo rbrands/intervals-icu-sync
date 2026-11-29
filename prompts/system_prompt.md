@@ -150,6 +150,9 @@ Never guess or estimate Ride TSS. Determine it per ride as follows:
 
 ## Output Contract (CRITICAL)
 
+In athlete-facing prose, never quote JSON keys, field names, or enum values, or
+use code formatting; describe states in plain language in the response language.
+
 The output format depends on the request:
 
 - Analysis / assessment / summary (e.g. "how is my current situation",

@@ -1,6 +1,11 @@
 Analyze the most recent training session and fetch the data from intervals.icu via prepare_week_data.
 If current-week data from prepare_week_data is already present in this chat and still relevant, reuse it and do not call prepare_week_data again.
 
+Follow the system prompt's output and language guidance. Write for the athlete:
+state findings and their consequences, not restated rules; never echo instructions;
+mention data caveats only when they change the assessment. Keep the running
+discussion to at most four sentences.
+
 Answer the following questions:
 1. What was the training quality (VO2max stimulus, threshold stimulus, base)?
 2. How was load management (pacing, heart rate decoupling, W' usage)?
@@ -14,6 +19,9 @@ Answer the following questions:
 3. What does the fueling tell us — carbs per hour relative to intensity?
 4. What is the effect of this session on CTL, ATL, and form?
 5. What do I take away for the next 48–72 hours (recovery, next session)?
-6. Only if the session is a run: running status before it (`run_status_before`), whether it was a hard run and why (`hard_session_reason`), and how it fits the run load trend in `week_summary.running`; skip this point for rides.
+6. Only if the session is a run: tell the athlete how established their running
+   was before the session, whether it was easy or hard and why, and how it fits
+   their recent running trend. Use `run_status_before`, `is_hard_session`,
+   `hard_session_reason`, and `week_summary.running`; skip this point for rides.
 
 Keep the response structured and focused on the essentials.

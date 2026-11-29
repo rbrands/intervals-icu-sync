@@ -8,6 +8,34 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 class LibraryWorkoutPromptContractTests(unittest.TestCase):
+    def test_analysis_prompts_require_athlete_facing_readability(self):
+        for name in ("weekly_analysis", "single_workout_analysis"):
+            prompt = " ".join(render_coach_prompt(name, "de").split())
+            with self.subTest(prompt=name):
+                for requirement in (
+                    "system prompt's output and language guidance",
+                    "findings and their consequences",
+                    "never echo instructions",
+                    "data caveats only when they change the assessment",
+                    "at most four sentences",
+                ):
+                    self.assertIn(requirement, prompt)
+                self.assertTrue(prompt.endswith("Please respond in de."))
+
+    def test_system_prompts_keep_technical_fields_out_of_athlete_prose(self):
+        for path in ("prompts/system_prompt.md", "foundry-agent/agent.yaml"):
+            prompt = " ".join((REPO_ROOT / path).read_text(encoding="utf-8").split())
+            with self.subTest(path=path):
+                self.assertIn(
+                    "In athlete-facing prose, never quote JSON keys, field names, "
+                    "or enum values, or use code formatting; describe states in "
+                    "plain language in the response language.",
+                    prompt,
+                )
+                self.assertIn("BEGIN_UPLOAD_JSON", prompt)
+        agent = (REPO_ROOT / "foundry-agent/agent.yaml").read_text(encoding="utf-8")
+        self.assertIn("In upload JSON, field names and tag values stay in English", agent)
+
     def test_weekly_analysis_prompt_uses_ride_history_and_explicit_running_section(self):
         prompt = render_coach_prompt("weekly_analysis", "en")
         load_balance = prompt.split("**Load Balance**", 1)[1].split("**Training Quality**", 1)[0]
@@ -22,7 +50,32 @@ class LibraryWorkoutPromptContractTests(unittest.TestCase):
         ):
             with self.subTest(field=field):
                 self.assertIn(field, running)
+        self.assertIn("Internal guidance", running)
+        self.assertIn("Keep the entire Running section to at most four sentences", running)
+        self.assertIn("`week_summary.run_sessions == 0`", running)
+        self.assertIn("Do not infer a missing status or trend", running)
+        self.assertIn("each run", running)
+        self.assertIn("premature", running)
+        self.assertIn("when it changes the assessment", running)
         self.assertIn("run settings", running)
+
+    def test_single_workout_running_guidance_skips_rides(self):
+        prompt = render_coach_prompt("single_workout_analysis", "en")
+        for requirement in (
+            "Only if the session is a run", "skip this point for rides",
+            "run_status_before", "is_hard_session", "hard_session_reason",
+            "week_summary.running",
+        ):
+            with self.subTest(requirement=requirement):
+                self.assertIn(requirement, prompt)
+
+    def test_documented_running_guidance_matches_weekly_template(self):
+        template = (REPO_ROOT / "prompts/library/02_weekly_analysis.md").read_text(
+            encoding="utf-8"
+        )
+        running = template.split("**Running**", 1)[1].split("**Fueling**", 1)[0].strip()
+        library = (REPO_ROOT / "docs/prompt_library.md").read_text(encoding="utf-8")
+        self.assertEqual(library.count(running), 2)
 
     def test_plan_prompt_templates_require_single_batched_lookup_and_fallback(self):
         for prompt_name in (

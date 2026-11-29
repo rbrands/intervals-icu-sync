@@ -12,6 +12,11 @@ A collection of copy-paste prompts for use with ChatGPT, Claude & Co.
 ```
 Analysiere die aktuellste Trainingseinheit und lese dazu von intervals.icu per prepare_week_data.
 
+Follow the system prompt's output and language guidance. Write for the athlete:
+state findings and their consequences, not restated rules; never echo instructions;
+mention data caveats only when they change the assessment. Keep the running
+discussion to at most four sentences.
+
 Beantworte folgende Fragen:
 1. Welche Trainingsqualität hatte diese Einheit (VO2max-Reiz, Schwellenreiz, Grundlage)?
 2. Wie war die Belastungssteuerung (Pacing, Herzfrequenz-Entkopplung, W'-Nutzung)?
@@ -25,7 +30,10 @@ Beantworte folgende Fragen:
 3. Was sagt das Fueling aus – Carbs pro Stunde im Verhältnis zur Intensität?
 4. Welchen Effekt hat diese Einheit auf CTL, ATL und Form?
 5. Was leite ich für die nächsten 48–72 Stunden ab (Erholung, nächste Einheit)?
-6. Nur wenn die Einheit ein Lauf ist: Laufstatus davor (`run_status_before`), ob es ein harter Lauf war und warum (`hard_session_reason`) und wie er zum Lauf-Belastungstrend in `week_summary.running` passt; bei Radeinheiten diesen Punkt weglassen.
+6. Only if the session is a run: tell the athlete how established their running
+   was before the session, whether it was easy or hard and why, and how it fits
+   their recent running trend. Use `run_status_before`, `is_hard_session`,
+   `hard_session_reason`, and `week_summary.running`; skip this point for rides.
 
 Halte die Antwort strukturiert und auf das Wesentliche konzentriert.
 ```
@@ -34,6 +42,11 @@ Halte die Antwort strukturiert und auf das Wesentliche konzentriert.
 
 ```
 Analyze the most recent training session and fetch the data from intervals.icu via prepare_week_data.
+
+Follow the system prompt's output and language guidance. Write for the athlete:
+state findings and their consequences, not restated rules; never echo instructions;
+mention data caveats only when they change the assessment. Keep the running
+discussion to at most four sentences.
 
 Answer the following questions:
 1. What was the training quality (VO2max stimulus, threshold stimulus, base)?
@@ -48,7 +61,10 @@ Answer the following questions:
 3. What does the fueling tell us — carbs per hour relative to intensity?
 4. What is the effect of this session on CTL, ATL, and form?
 5. What do I take away for the next 48–72 hours (recovery, next session)?
-6. Only if the session is a run: running status before it (`run_status_before`), whether it was a hard run and why (`hard_session_reason`), and how it fits the run load trend in `week_summary.running`; skip this point for rides.
+6. Only if the session is a run: tell the athlete how established their running
+   was before the session, whether it was easy or hard and why, and how it fits
+   their recent running trend. Use `run_status_before`, `is_hard_session`,
+   `hard_session_reason`, and `week_summary.running`; skip this point for rides.
 
 Keep the response structured and focused on the essentials.
 ```
@@ -61,6 +77,10 @@ Keep the response structured and focused on the essentials.
 
 ```
 Lies die aktuellen Daten aus intervals über prepare_week_data. Analysiere die aktuellen Metriken inkl. der Wellness-Daten sofern vorhanden und die Trainingswoche.
+
+Follow the system prompt's output and language guidance. Write for the athlete:
+state findings and their consequences, not restated rules; never echo instructions;
+mention data caveats only when they change the assessment.
 
 Bitte decke folgende Punkte ab:
 
@@ -113,22 +133,24 @@ Regel fuer Sicherheitsgrad:
   lassen, damit die Phase verfolgt werden kann. Keine Warnung daraus machen.
 
 **Running**
-- Skip this section when `week_summary.running` is null and
-  `week_summary.run_sessions == 0`. Otherwise, report available data; do not
-  infer a missing status or trend.
-- Describe `week_summary.running.status` in plain words and the trend in
-  `runs_per_7d_last_6` / `run_minutes_per_7d_last_6`.
-- For each run in the window, report easy or hard using `is_hard_session` and
-  `hard_session_reason`, and its `run_status_before`. Flag an intensity or
-  RPE run during returning/building as premature.
-- Describe placement relative to ride key sessions and strength, including
-  same-day sessions and runs the day before a hard ride.
-- If any run has `load_source: "hr"`, state once that run load is heart-rate
-  based and under-reads short intervals.
-- Do not comment on missing pace threshold, decoupling, DFA a1, W', power data,
-  or fueling for runs. Do not mention run settings; data quality reports gaps.
-- Give one concrete recommendation for next week's run frequency and easy/hard
-  balance; do not prescribe a run workout.
+- Internal guidance (do not repeat): skip this section when `week_summary.running`
+  is null and `week_summary.run_sessions == 0`. Use `week_summary.running.status`,
+  `runs_per_7d_last_6`, and `run_minutes_per_7d_last_6` for the status and trend;
+  `is_hard_session`, `hard_session_reason`, and `run_status_before` for each run;
+  and `load_source` for reliability. Do not infer a missing status or trend.
+- Keep the entire Running section to at most four sentences. Tell the athlete
+  how established their running is and how their frequency and running time
+  are changing.
+- Explain whether each run was easy or hard and why, including their running
+  experience before it. Flag an intense or high-effort run as premature when
+  they were returning to running or still building their routine.
+- Describe the placement of runs relative to key rides and strength, including
+  same-day sessions and runs the day before a hard ride, and the consequences.
+- Mention once that heart-rate-based load can under-read short intervals only
+  when it changes the assessment. Do not comment on missing pace threshold,
+  decoupling, DFA a1, W', power data, or fueling for runs, or on run settings.
+- Recommend a concrete run frequency and easy/hard balance for next week;
+  do not prescribe a run workout.
 
 **Fueling**
 - Durchschnittliche Carb-Aufnahme pro Stunde
@@ -147,6 +169,10 @@ Gib eine klare Zusammenfassung mit Handlungsempfehlungen.
 
 ```
 Fetch the current data from intervals via prepare_week_data. Analyze the current metrics including wellness data if available and the training week.
+
+Follow the system prompt's output and language guidance. Write for the athlete:
+state findings and their consequences, not restated rules; never echo instructions;
+mention data caveats only when they change the assessment.
 
 Please cover the following points:
 
@@ -198,22 +224,24 @@ Confidence level rule:
   reported by the data quality check, not by the analysis.
 
 **Running**
-- Skip this section when `week_summary.running` is null and
-  `week_summary.run_sessions == 0`. Otherwise, report available data; do not
-  infer a missing status or trend.
-- Describe `week_summary.running.status` in plain words and the trend in
-  `runs_per_7d_last_6` / `run_minutes_per_7d_last_6`.
-- For each run in the window, report easy or hard using `is_hard_session` and
-  `hard_session_reason`, and its `run_status_before`. Flag an intensity or
-  RPE run during returning/building as premature.
-- Describe placement relative to ride key sessions and strength, including
-  same-day sessions and runs the day before a hard ride.
-- If any run has `load_source: "hr"`, state once that run load is heart-rate
-  based and under-reads short intervals.
-- Do not comment on missing pace threshold, decoupling, DFA a1, W', power data,
-  or fueling for runs. Do not mention run settings; data quality reports gaps.
-- Give one concrete recommendation for next week's run frequency and easy/hard
-  balance; do not prescribe a run workout.
+- Internal guidance (do not repeat): skip this section when `week_summary.running`
+  is null and `week_summary.run_sessions == 0`. Use `week_summary.running.status`,
+  `runs_per_7d_last_6`, and `run_minutes_per_7d_last_6` for the status and trend;
+  `is_hard_session`, `hard_session_reason`, and `run_status_before` for each run;
+  and `load_source` for reliability. Do not infer a missing status or trend.
+- Keep the entire Running section to at most four sentences. Tell the athlete
+  how established their running is and how their frequency and running time
+  are changing.
+- Explain whether each run was easy or hard and why, including their running
+  experience before it. Flag an intense or high-effort run as premature when
+  they were returning to running or still building their routine.
+- Describe the placement of runs relative to key rides and strength, including
+  same-day sessions and runs the day before a hard ride, and the consequences.
+- Mention once that heart-rate-based load can under-read short intervals only
+  when it changes the assessment. Do not comment on missing pace threshold,
+  decoupling, DFA a1, W', power data, or fueling for runs, or on run settings.
+- Recommend a concrete run frequency and easy/hard balance for next week;
+  do not prescribe a run workout.
 
 **Fueling**
 - Average carb intake per hour
