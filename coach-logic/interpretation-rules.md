@@ -267,8 +267,10 @@ Diagnostic signals:
   `returning` or `building`), and a clear jump (latest `runs_per_7d_last_6` /
   `run_minutes_per_7d_last_6` values rise sharply against the preceding
   windows).
-- Runs without power have no decoupling, W', power curve or eFTP; do not
-  comment on their absence.
+- Runs without power have no decoupling, W', power curve or eFTP, and no run
+  has a `dfa_a1_summary` (runs are excluded from the DFA a1 analysis by
+  design); do not comment on their absence, and never transfer a cycling
+  `hr_at_0_75` to running.
 
 ---
 
