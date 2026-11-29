@@ -639,8 +639,11 @@ def _optional_float(value: object) -> float | None:
 
 def _run_speed(activity: dict, field: str) -> float | None:
     """Speed in m/s for a run source field, or None when it is not a usable pace."""
-    speed = _first_present(activity, _RUN_SOURCE_KEYS[field])
-    return _finite_number(speed) if _pace_per_km(speed) is not None else None
+    for key in _RUN_SOURCE_KEYS[field]:
+        speed = activity.get(key)
+        if _pace_per_km(speed) is not None:
+            return _finite_number(speed)
+    return None
 
 
 def _run_load_source(activity: dict) -> str | None:
