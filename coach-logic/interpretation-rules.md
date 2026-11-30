@@ -252,6 +252,14 @@ Diagnostic signals:
 - `load_source: "hr"`: load is estimated from heart rate and under-reads short
   intervals; a low load or low Z5+ share does not prove an easy session. Use
   `is_hard_session` and `interval_summary`; do not re-derive intensity.
+  Heart rate lags during short intervals, which can therefore appear in zones
+  below their actual intensity. The stimulus type cannot be determined from
+  heart-rate-based load or `training_distribution`: do not use the latter to
+  call a run threshold or VO2max. Describe an intensive run as an interval or
+  intensive session and use `interval_summary` for its structure when available.
+  A canonical `vo2max-*` or `lactate-threshold-*` tag on the run is an exception
+  and may name the stimulus. This wording rule does not change `is_hard_session`
+  or the hard-session cap.
 - Pace: compare runs on different terrain by `gap_per_km`. When
   `threshold_pace_per_km` is null, `gap_intensity_pct` is null: do not
   estimate a threshold pace or rate intensity from pace alone.
