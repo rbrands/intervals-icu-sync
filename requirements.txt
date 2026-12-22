@@ -5,7 +5,7 @@ matplotlib
 jupyter
 ipykernel
 mcp[cli]>=1,<2
-pydantic>=2,<3
+pydantic>=2.14.4,<3
 jsonschema>=4.23,<5
 pre-commit
 nbstripout
