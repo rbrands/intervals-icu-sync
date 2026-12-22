@@ -321,6 +321,9 @@ intervals-icu-sync/
 │   ├── test_next_best_training_prompt.py  # Compact recommendation and upload prompt contract
 │   ├── test_strength_week_scope.py  # WeightTraining scope, summary and week phase resolver
 │   └── test_upload_plan_regressions.py  # Regression tests for upload_plan.py and ZWO generation
+├── .github/
+│   ├── dependabot.yml              # Weekly minor/patch updates for Python and GitHub Actions
+│   └── workflows/                  # CI/CD and deployment workflows
 ├── .env.example
 ├── .pre-commit-config.yaml       # Git hook config (strips Jupyter outputs before commit)
 ├── CHANGELOG.md                  # Project change history (Keep a Changelog format)
@@ -360,6 +363,10 @@ are skipped. See the [agent CI/CD guide](foundry-agent/README.md#github-actions)
 for Azure OIDC requirements.
 
 > macOS note: if `python`/`pip` are not available (or point to Python 2), use `python3` and `pip3` for all commands below.
+
+Dependabot is configured in `.github/dependabot.yml` to check Python dependencies
+and GitHub Actions weekly. It creates grouped pull requests for minor and patch
+updates only; major-version updates remain disabled so upgrades require a manual review.
 
 ### 1. Create a virtual environment
 
