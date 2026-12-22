@@ -3,7 +3,7 @@ python-dotenv
 pandas
 matplotlib
 mcp[cli]>=1,<2
-jsonschema>=4.23,<5
+jsonschema>=4.26.0,<5
 uvicorn[standard]
 azure-monitor-opentelemetry
 azure-identity
