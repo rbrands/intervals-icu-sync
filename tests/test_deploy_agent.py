@@ -1,6 +1,10 @@
 import importlib.util
+import io
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
+import zipfile
 
 import yaml
 
@@ -16,6 +20,65 @@ spec.loader.exec_module(deploy_agent)
 
 
 class DeployAgentTests(unittest.TestCase):
+    def setUp(self):
+        from types import ModuleType
+
+        class HttpResponseError(Exception):
+            pass
+
+        exceptions = ModuleType("azure.core.exceptions")
+        exceptions.HttpResponseError = HttpResponseError
+        self.enterContext(
+            patch.dict("sys.modules", {"azure.core.exceptions": exceptions})
+        )
+
+    def test_build_skill_reuses_unchanged_version_with_stable_sdk(self):
+        skill_files = {"SKILL.md": b"unchanged"}
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as skill_zip:
+            skill_zip.writestr("SKILL.md", skill_files["SKILL.md"])
+
+        skills = Mock()
+        skills.get.return_value = SimpleNamespace(default_version="7")
+        skills.download_version.return_value = iter([archive.getvalue()])
+        project_client = SimpleNamespace(skills=skills)
+
+        with patch.object(deploy_agent, "_read_skill_source_files", return_value=skill_files):
+            result = deploy_agent._build_skill(project_client, "test-skill")
+
+        self.assertEqual(result, ("test-skill", "7", False))
+        skills.get.assert_called_once_with(name="test-skill")
+        skills.download_version.assert_called_once_with(name="test-skill", version="7")
+        skills.create_from_files.assert_not_called()
+        skills.update.assert_not_called()
+
+    def test_build_skill_creates_and_promotes_changed_version_with_stable_sdk(self):
+        skill_files = {"SKILL.md": b"updated"}
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as skill_zip:
+            skill_zip.writestr("SKILL.md", b"previous")
+        skills = Mock()
+        skills.get.return_value = SimpleNamespace(default_version="7")
+        skills.download_version.return_value = iter([archive.getvalue()])
+        skills.create_from_files.return_value = SimpleNamespace(version="8")
+        project_client = SimpleNamespace(skills=skills)
+
+        with (
+            patch.object(deploy_agent, "_read_skill_source_files", return_value=skill_files),
+            patch.object(deploy_agent, "_zip_skill", return_value=b"skill archive"),
+        ):
+            result = deploy_agent._build_skill(project_client, "test-skill")
+
+        self.assertEqual(result, ("test-skill", "8", True))
+        skills.download_version.assert_called_once_with(name="test-skill", version="7")
+        upload = skills.create_from_files.call_args.kwargs
+        self.assertEqual(upload["name"], "test-skill")
+        self.assertTrue(upload["content"]["default"])
+        filename, stream, content_type = upload["content"]["files"][0]
+        self.assertEqual((filename, content_type), ("test-skill.zip", "application/zip"))
+        self.assertEqual(stream.getvalue(), b"skill archive")
+        skills.update.assert_called_once_with(name="test-skill", default_version="8")
+
     def test_pull_requests_deploy_only_staging(self):
         workflow = yaml.load(
             (_REPO_ROOT / ".github" / "workflows" / "deploy-agent.yml").read_text(

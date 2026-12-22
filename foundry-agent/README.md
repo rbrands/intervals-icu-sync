@@ -323,6 +323,10 @@ The script:
 5. Sets the selected vector store id on the `file_search` tool.
 6. Upserts the selected agent version through the Azure AI Projects SDK.
 
+The script uses the stable skills API in `azure-ai-projects` 2.12.x. Install
+the versions from `foundry-agent/requirements.txt` before deploying locally;
+the upper bound keeps future SDK minor updates from changing this API silently.
+
 ### Dry run (preview without deploying)
 
 To see the final assembled definition without contacting Foundry or building a
