@@ -17,8 +17,8 @@ updates:
       python-minor-patch:
         applies-to: version-updates
         update-types:
-          - version-update:semver-minor
-          - version-update:semver-patch
+          - minor
+          - patch
     ignore:
       - dependency-name: "*"
         update-types:
@@ -37,8 +37,8 @@ updates:
       github-actions-minor-patch:
         applies-to: version-updates
         update-types:
-          - version-update:semver-minor
-          - version-update:semver-patch
+          - minor
+          - patch
     ignore:
       - dependency-name: "*"
         update-types:
