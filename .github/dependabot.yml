@@ -2,7 +2,10 @@ version: 2
 
 updates:
   - package-ecosystem: pip
-    directory: /
+    directories:
+      - /
+      - /webservice
+      - /foundry-agent
     schedule:
       interval: weekly
       day: monday
@@ -14,8 +17,8 @@ updates:
       python-minor-patch:
         applies-to: version-updates
         update-types:
-          - minor
-          - patch
+          - version-update:semver-minor
+          - version-update:semver-patch
     ignore:
       - dependency-name: "*"
         update-types:
@@ -34,8 +37,8 @@ updates:
       github-actions-minor-patch:
         applies-to: version-updates
         update-types:
-          - minor
-          - patch
+          - version-update:semver-minor
+          - version-update:semver-patch
     ignore:
       - dependency-name: "*"
         update-types:
