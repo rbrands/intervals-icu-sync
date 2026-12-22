@@ -385,6 +385,9 @@ Required GitHub secrets (the OIDC ones already exist for the webservice deploy):
 | `AZURE_SUBSCRIPTION_ID` | Subscription id |
 | `FOUNDRY_PROJECT_ENDPOINT` | Foundry project endpoint URL |
 
+Dependabot pull requests require the same four names as Dependabot secrets;
+`setup.ps1 -GitHub` configures them from `config.ps1`.
+
 The same OIDC service principal used by the webservice deployment is reused for
 Foundry workflows (`AZURE_CLIENT_ID` / `AZURE_TENANT_ID` / `AZURE_SUBSCRIPTION_ID`).
 That principal needs:

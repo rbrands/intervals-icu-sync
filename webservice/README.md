@@ -194,6 +194,12 @@ Copy-Item config.example.ps1 config.ps1
 .\setup.ps1 -All    # generates both infra/main.local.bicepparam files + pushes GitHub Secrets
 ```
 
+`-GitHub` and `-All` also set the six Dependabot secrets required by pull-request
+deployments: `AZURE_CLIENT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_TENANT_ID`,
+`AZURE_RESOURCE_GROUP`, `APP_NAME`, and `FOUNDRY_PROJECT_ENDPOINT`. All six
+corresponding config values are required. Dependabot and Actions secrets must
+be updated together when these values change.
+
 ### 5. Preview and deploy infrastructure
 
 `Check-Deployment.ps1` stays in `webservice/` and reads `config.ps1` from the

@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Reads config.ps1 (not committed) in the repo root and applies values to:
-      -GitHub   GitHub repository secrets via gh CLI (webservice + foundry)
+      -GitHub   GitHub Actions and Dependabot secrets via gh CLI
       -Bicep    Generates both infra/main.local.bicepparam files:
                   - webservice/infra/main.local.bicepparam
                   - foundry-agent/infra/main.local.bicepparam
@@ -40,6 +40,21 @@ if (-not (Test-Path $configPath)) {
 # 1. GitHub Secrets via gh CLI
 #---------------------------------------------------------------------------
 if ($GitHub -or $All) {
+    $dependabotSecrets = [ordered]@{
+        AZURE_CLIENT_ID       = $config.AzureClientId
+        AZURE_SUBSCRIPTION_ID = $config.SubscriptionId
+        AZURE_TENANT_ID       = $config.TenantId
+        AZURE_RESOURCE_GROUP  = $config.ResourceGroup
+        APP_NAME              = $config.AppName
+        FOUNDRY_PROJECT_ENDPOINT = $config.FoundryProjectEndpoint
+    }
+    foreach ($entry in $dependabotSecrets.GetEnumerator()) {
+        if ([string]::IsNullOrWhiteSpace($entry.Value) -or $entry.Value -match '^__.*__$') {
+            Write-Error "Missing or placeholder config value for $($entry.Key)."
+            exit 1
+        }
+    }
+
     Write-Host "Setting GitHub Secrets..." -ForegroundColor Yellow
 
     # Shared / webservice
@@ -97,7 +112,16 @@ if ($GitHub -or $All) {
         gh secret set FOUNDRY_DEPLOY_PRINCIPAL_ID --body $config.FoundryDeployPrincipalId
     }
 
-    Write-Host "GitHub Secrets set." -ForegroundColor Green
+    Write-Host "Setting Dependabot secrets..." -ForegroundColor Yellow
+    foreach ($entry in $dependabotSecrets.GetEnumerator()) {
+        $entry.Value | gh secret set $entry.Key --app dependabot
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Failed to set Dependabot secret $($entry.Key)."
+            exit 1
+        }
+    }
+
+    Write-Host "GitHub Actions and Dependabot secrets set." -ForegroundColor Green
 }
 
 #---------------------------------------------------------------------------

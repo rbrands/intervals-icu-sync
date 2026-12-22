@@ -6,7 +6,7 @@
 #
 # Usage (from the repo root):
 #   .\setup.ps1 -Bicep      # generate both infra/main.local.bicepparam files
-#   .\setup.ps1 -GitHub     # push all values as GitHub Actions secrets
+#   .\setup.ps1 -GitHub     # push Actions and required Dependabot secrets
 #   .\setup.ps1 -All        # both
 
 $config = @{

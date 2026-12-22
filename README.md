@@ -367,6 +367,9 @@ for Azure OIDC requirements.
 Dependabot is configured in `.github/dependabot.yml` to check Python dependencies
 and GitHub Actions weekly. It creates grouped pull requests for minor and patch
 updates only; major-version updates remain disabled so upgrades require a manual review.
+Dependabot pull requests use their own secrets rather than GitHub Actions secrets.
+Run `.\setup.ps1 -GitHub` after updating `config.ps1` to configure both sets,
+including the Azure and Foundry values needed by the deployment workflows.
 
 ### 1. Create a virtual environment
 
