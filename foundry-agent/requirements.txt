@@ -1,7 +1,7 @@
 # Foundry agent deployment dependencies
 azure-identity>=1.17
 azure-ai-projects>=2.12.0,<2.13.0
-openai>=1.40
+openai>=3.74.1
 pyyaml>=6.0
 requests>=2.31
 python-dotenv>=1.0
