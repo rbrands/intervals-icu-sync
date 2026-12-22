@@ -20,6 +20,18 @@ spec.loader.exec_module(deploy_agent)
 
 
 class DeployAgentTests(unittest.TestCase):
+    def setUp(self):
+        from types import ModuleType
+
+        class HttpResponseError(Exception):
+            pass
+
+        exceptions = ModuleType("azure.core.exceptions")
+        exceptions.HttpResponseError = HttpResponseError
+        self.enterContext(
+            patch.dict("sys.modules", {"azure.core.exceptions": exceptions})
+        )
+
     def test_build_skill_reuses_unchanged_version_with_stable_sdk(self):
         skill_files = {"SKILL.md": b"unchanged"}
         archive = io.BytesIO()
