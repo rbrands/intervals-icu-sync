@@ -128,7 +128,7 @@ def _hash_skill_zip_content(zip_bytes: bytes) -> str:
 
 def _download_skill_version_zip(project_client, skill_name: str, skill_version: str) -> bytes:
     """Download a skill version archive as raw bytes."""
-    chunks = project_client.beta.skills.download_version(name=skill_name, version=skill_version)
+    chunks = project_client.skills.download_version(name=skill_name, version=skill_version)
     return b"".join(chunks)
 
 
@@ -296,9 +296,9 @@ def _build_skill(project_client, skill_name: str | None = None) -> tuple[str, st
     """Create/update skill only when content changed. Returns (name, version, changed)."""
     from azure.core.exceptions import HttpResponseError
 
-    if not hasattr(project_client, "beta") or not hasattr(project_client.beta, "skills"):
-        print("ERROR: this azure-ai-projects version does not expose beta.skills operations.")
-        print("       Upgrade foundry-agent dependencies and try again.")
+    if not hasattr(project_client, "skills"):
+        print("ERROR: azure-ai-projects does not expose the stable skills operations.")
+        print("       Install the versions in foundry-agent/requirements.txt and try again.")
         sys.exit(1)
 
     skill_name = skill_name or os.environ.get("SKILL_NAME", _DEFAULT_SKILL_NAME)
@@ -306,7 +306,7 @@ def _build_skill(project_client, skill_name: str | None = None) -> tuple[str, st
     desired_hash = _hash_skill_file_map(desired_files)
 
     try:
-        details = project_client.beta.skills.get(name=skill_name)
+        details = project_client.skills.get(name=skill_name)
         current_default = getattr(details, "default_version", None)
     except HttpResponseError:
         current_default = None
@@ -323,7 +323,7 @@ def _build_skill(project_client, skill_name: str | None = None) -> tuple[str, st
     zip_stream.name = f"{skill_name}.zip"
 
     print(f"Building skill '{skill_name}' ...")
-    version = project_client.beta.skills.create_from_files(
+    version = project_client.skills.create_from_files(
         name=skill_name,
         content={
             "files": [(zip_stream.name, zip_stream, "application/zip")],
@@ -336,7 +336,7 @@ def _build_skill(project_client, skill_name: str | None = None) -> tuple[str, st
         sys.exit(1)
 
     # Keep this explicit promotion step for deterministic behavior across SDK versions.
-    project_client.beta.skills.update(name=skill_name, default_version=skill_version)
+    project_client.skills.update(name=skill_name, default_version=skill_version)
     print(f"Skill deployed: {skill_name} version {skill_version} (default)")
     return skill_name, skill_version, True
 

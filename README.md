@@ -361,6 +361,8 @@ deploys only the staging agent for same-repository pull requests targeting `main
 Pushes to `main` and manual runs deploy both production and staging; fork PRs
 are skipped. See the [agent CI/CD guide](foundry-agent/README.md#github-actions)
 for Azure OIDC requirements.
+The deployment script uses the stable skills API from `azure-ai-projects`
+2.12.x; install `foundry-agent/requirements.txt` before deploying it locally.
 
 > macOS note: if `python`/`pip` are not available (or point to Python 2), use `python3` and `pip3` for all commands below.
 
