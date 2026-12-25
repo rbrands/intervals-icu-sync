@@ -9,7 +9,7 @@ from typing import Any, Literal, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator
 
-from .activity_types import RUN_ACTIVITY_TYPES
+from .activity_types import FUELING_EXCLUDED_ACTIVITY_TYPES, RUN_ACTIVITY_TYPES
 from .strength import CANONICAL_STRENGTH_TAGS, STRENGTH_ADAPTATION_TAG
 
 
@@ -224,7 +224,7 @@ _FIXES = {
         "lactate threshold estimate from your watch; refine it after a few weeks of "
         "regular running."
     ),
-    "activity_feedback": "Record RPE for recent rides and runs and carbohydrate intake for rides.",
+    "activity_feedback": "Record RPE for recent rides, runs and swims and carbohydrate intake for rides.",
     "recent_activity_density": "Check that recent activities are synced and included in the export.",
     "load_target_history": "Add weekly load targets to the season plan for historical comparisons.",
     "strength_untagged": (
@@ -444,12 +444,13 @@ def check_athlete_data(athlete_data: dict[str, Any]) -> QualityReport:
         activity_count=count, window_start=lower.isoformat(), window_end=today.isoformat(),
     ))
     # RPE and carbohydrate intake are optional for strength sessions (decision D6).
-    # RPE is expected for rides and runs, carbohydrate intake for rides only.
+    # RPE is expected for rides, runs and swims, carbohydrate intake for rides only.
     rpe_activities = [
         activity for activity in activities if activity.type != STRENGTH_TYPE
     ]
     carbs_activities = [
-        activity for activity in rpe_activities if activity.type not in RUN_ACTIVITY_TYPES
+        activity for activity in rpe_activities
+        if activity.type not in FUELING_EXCLUDED_ACTIVITY_TYPES
     ]
     rpe_applicable = len(rpe_activities)
     carbs_applicable = len(carbs_activities)
@@ -464,9 +465,9 @@ def check_athlete_data(athlete_data: dict[str, Any]) -> QualityReport:
     )
     checks.append(_check(
         "activity_feedback", feedback_status,
-        f"RPE is recorded for {rpe_count}/{rpe_applicable} applicable activities (rides "
-        f"and runs) and carbohydrate intake for {carbs_count}/{carbs_applicable} rides. "
-        "Runs are excluded from carbohydrate tracking and strength activities from both "
+        f"RPE is recorded for {rpe_count}/{rpe_applicable} applicable activities (rides, "
+        f"runs and swims) and carbohydrate intake for {carbs_count}/{carbs_applicable} rides. "
+        "Runs and swims are excluded from carbohydrate tracking and strength activities from both "
         f"(strength activities excluded: {strength_count})." + (
             " Subjective exertion and actual fueling cannot be reliably compared with load."
             if feedback_status != "OK" else ""

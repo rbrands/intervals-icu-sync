@@ -256,12 +256,38 @@ class DataQualityTests(unittest.TestCase):
                 )
                 self.assertEqual(evidence["applicable_activities"], rpe[1])
                 self.assertIn(
-                    f"RPE is recorded for {rpe[0]}/{rpe[1]} applicable activities (rides and "
-                    f"runs) and carbohydrate intake for {carbs[0]}/{carbs[1]} rides.",
+                    f"RPE is recorded for {rpe[0]}/{rpe[1]} applicable activities (rides, "
+                    f"runs and swims) and carbohydrate intake for {carbs[0]}/{carbs[1]} rides.",
                     check["explanation"],
                 )
                 self.assertIn(
-                    "Runs are excluded from carbohydrate tracking", check["explanation"],
+                    "Runs and swims are excluded from carbohydrate tracking", check["explanation"],
+                )
+
+    def test_swims_require_rpe_but_no_carbohydrate_intake(self):
+        ride = {"date": "2026-10-07", "type": "Ride", "rpe": 5, "carbs_ingested_g": 60}
+        swim = {"date": "2026-10-08", "type": "Swim", "rpe": 4}
+        cases = (
+            ("swim only", [swim], "OK", (1, 1), (0, 0)),
+            ("complete ride and swim", [ride, swim], "OK", (2, 2), (1, 1)),
+            ("swim without RPE", [ride, {**swim, "rpe": None}], "Warning", (1, 2), (1, 1)),
+            ("swim only without RPE", [{**swim, "rpe": None}], "Missing", (0, 1), (0, 0)),
+            ("swim carbs do not replace ride carbs",
+             [{**ride, "carbs_ingested_g": None}, {**swim, "carbs_ingested_g": 30}],
+             "Missing", (2, 2), (0, 1)),
+        )
+        for label, activities, status, rpe, carbs in cases:
+            with self.subTest(label):
+                data = complete_data()
+                data["activities"] = activities
+                check = area(check_athlete_data(data), "activity_feedback")
+                evidence = check["evidence"]
+                self.assertEqual(check["status"], status)
+                self.assertEqual(
+                    (evidence["rpe_recorded"], evidence["rpe_applicable_activities"]), rpe,
+                )
+                self.assertEqual(
+                    (evidence["carbs_recorded"], evidence["carbs_applicable_activities"]), carbs,
                 )
 
     def test_activity_feedback_fix_names_rides_and_runs_separately(self):
@@ -274,7 +300,7 @@ class DataQualityTests(unittest.TestCase):
         self.assertEqual(area(report, "activity_feedback")["status"], "Warning")
         self.assertEqual(
             report["suggested_fix"],
-            "Record RPE for recent rides and runs and carbohydrate intake for rides.",
+            "Record RPE for recent rides, runs and swims and carbohydrate intake for rides.",
         )
 
     def test_strength_untagged_is_ok_without_reminder_or_strength_summary(self):

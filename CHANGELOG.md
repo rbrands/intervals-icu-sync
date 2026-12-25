@@ -7,6 +7,14 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-25
+
+Project and week-data schema version (`VERSION`, `schema_version`) is 1.7.1.
+
+### Fixed
+
+- `get_latest_activities` now returns each activity's `id` and includes swimming activities. Swim activities are exported with their basic fields and are not classified as rides or included in ride-only fueling analysis; documented their limits in `coach-logic/input-schema.md`.
+
 ## [1.7.0] - 2026-11-29
 
 Project and week-data schema version (`VERSION`, `schema_version`) is 1.7.0.

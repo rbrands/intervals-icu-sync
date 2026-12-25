@@ -150,6 +150,20 @@ class ActivityMetricFilteringTests(unittest.TestCase):
         self.assertEqual(prepare_activities.filter_activities([empty_run]), [])
         self.assertEqual(analyze_week.filter_activities([empty_run]), [])
 
+    def test_swim_without_training_load_is_kept_with_basic_fields(self):
+        swim = _activity(type="Swim", tags=[], icu_training_load=None)
+
+        self.assertIn("Swim", get_activities._SUPPORTED_ACTIVITY_TYPES)
+        self.assertIn("Swim", prepare_activities._SUPPORTED_ACTIVITY_TYPES)
+        self.assertTrue(get_activities._passes_load_filter(swim))
+        self.assertTrue(prepare_activities._passes_load_filter(swim))
+        self.assertEqual(prepare_activities.filter_activities([swim]), [swim])
+
+        exported = prepare_activities.extract_fields(swim)
+        self.assertEqual(exported["id"], "i1")
+        self.assertEqual(exported["type"], "Swim")
+        self.assertNotIn("training_distribution", exported)
+
     def test_weight_training_with_load_is_kept_by_both_activity_load_filters(self):
         strength = _activity(
             type="WeightTraining",
@@ -608,6 +622,7 @@ class ActivityDateWindowTests(unittest.TestCase):
                 path.write_text(json.dumps(payload), encoding="utf-8")
 
                 result = module.load_activities(10)
+                self.assertEqual(result["activities"][0]["id"], 42)
                 self.assertEqual(result["activities"][0]["type"], "Run")
                 self.assertEqual(result["activities"][0]["name"], "Easy run")
             finally:

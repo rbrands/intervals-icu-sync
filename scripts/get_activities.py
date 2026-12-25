@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from intervals_icu.activity_types import RUN_ACTIVITY_TYPES as _RUN_ACTIVITY_TYPES
+from intervals_icu.activity_types import SWIM_ACTIVITY_TYPES as _SWIM_ACTIVITY_TYPES
 from intervals_icu.client import get_activities
 from intervals_icu.config import API_KEY, ATHLETE_ID
 
@@ -45,7 +46,7 @@ _SUPPORTED_ACTIVITY_TYPES = {
     "TrailRun",
     "VirtualRun",
     "WeightTraining",
-}
+} | _SWIM_ACTIVITY_TYPES
 
 _STRENGTH_ACTIVITY_TYPES = {"WeightTraining"}
 
@@ -57,7 +58,10 @@ def _has_training_load(activity: dict) -> bool:
 
 def _passes_load_filter(activity: dict) -> bool:
     """Return True when an activity should be kept by load/metric rules."""
-    if activity.get("type") in _STRENGTH_ACTIVITY_TYPES:
+    if (
+        activity.get("type") in _STRENGTH_ACTIVITY_TYPES
+        or activity.get("type") in _SWIM_ACTIVITY_TYPES
+    ):
         return True
     if (
         activity.get("type") in _RUN_ACTIVITY_TYPES

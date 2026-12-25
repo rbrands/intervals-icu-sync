@@ -348,6 +348,12 @@ value is missing or no previous exported activity exists.
 
 - `id` identifies the activity in intervals.icu; `type` contains the source
   activity type (for example `Ride`, `Run`, or `VirtualRide`).
+- `Swim` activities are included in `activities[]` with basic, sport-neutral
+  fields; ride-specific `training_distribution` is not set. They are not
+  included in the ride/run weekly activity totals or ride-only fueling
+  analysis. Intervals.icu's all-sport `ctl` / `atl` values may still reflect
+  their training load, and generic per-activity annotations based on RPE or
+  training load may still apply.
 - `WeightTraining` entries carry only `id`, `type`, `date`, `name`,
   `duration_hours`, `training_load`, CTL/ATL/form and their deltas, `rpe`,
   `tags`, and `notes`, plus strength metadata added during consolidation:

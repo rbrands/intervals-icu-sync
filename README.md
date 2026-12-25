@@ -115,7 +115,7 @@ are in English and can be translated by the caller without changing statuses.
 | W' consistency | Apply the same thresholds to `metrics.rolling_w_prime`, relative to `metrics.w_prime`. |
 | Wellness | `OK` if any of `metrics.resting_hr`, `metrics.hrv`, or `metrics.sleep_secs` is non-null; otherwise `Missing`. |
 | Activity density | Count activities dated from `current_date - lookback_days` through `current_date`, both inclusive, matching the preparation pipeline's lower boundary while excluding future entries. At least 3: `OK`; 1–2: `Warning`; 0: `Missing`. |
-| Activity feedback | In that same window, RPE is expected for rides and runs and carbohydrate intake for rides only: runs (`Run`, `TrailRun`, `VirtualRun`) are excluded from carbohydrate tracking, and `WeightTraining` from both (decision D6). Activities of any other or no type count as rides. `OK` if every ride and run has a non-null `rpe` and every ride a non-null `carbs_ingested_g` (zero counts as recorded); this includes windows with only runs that all have RPE and windows with only strength activities. `Missing` if there are no activities at all, if rides or runs are present and none has RPE, or if rides are present and none has carbohydrate data; otherwise incomplete feedback is `Warning`. The explanation reports both ratios with their own denominators. Evidence: `rpe_recorded` / `rpe_applicable_activities` (rides and runs), `carbs_recorded` / `carbs_applicable_activities` (rides), `applicable_activities` (same as `rpe_applicable_activities`), `strength_activities_excluded`, `activity_count`. |
+| Activity feedback | In that same window, RPE is expected for rides, runs and swims and carbohydrate intake for rides only: runs (`Run`, `TrailRun`, `VirtualRun`) and swims (`Swim`) are excluded from carbohydrate tracking, and `WeightTraining` from both (decision D6). Activities of any other or no type count as rides. `OK` if every ride, run and swim has a non-null `rpe` and every ride a non-null `carbs_ingested_g` (zero counts as recorded); this includes windows with only runs or swims that all have RPE and windows with only strength activities. `Missing` if there are no activities at all, if rides, runs or swims are present and none has RPE, or if rides are present and none has carbohydrate data; otherwise incomplete feedback is `Warning`. The explanation reports both ratios with their own denominators. Evidence: `rpe_recorded` / `rpe_applicable_activities` (rides, runs and swims), `carbs_recorded` / `carbs_applicable_activities` (rides), `applicable_activities` (same as `rpe_applicable_activities`), `strength_activities_excluded`, `activity_count`. |
 | Historical targets | `OK` if any `training_load_history` entry has a non-null `weekly_load_target` (including zero); otherwise `Missing`. |
 | Strength tagging | `Warning` (never `Missing`) when `week_summary.strength.tagging_reminder_needed` is true. Lists eligible exported `WeightTraining` activities from the previous ISO Monday through `current_date` (date, name, id, and phase/source when available), excluding activity-/plan-resolved sessions and sessions with `strength_tagging_reminder_needed: false`. For source `none`, suggests `strength-<current_phase>` or `strength-adaptation` when the current phase is null. For `inferred`, says "counted as <phase> - tag the session if it was a different phase", using the session's `strength_phase`. `OK` when the flag is false or the strength summary is absent. Evidence: `tagging_reminder_needed`, `untagged_activities`, `suggested_tag`, `current_phase`, window dates. The listing cannot extend beyond the exported activity window; the coach itself never mentions tagging. |
 | Run settings | Emitted **only** when the athlete has a run (`Run`, `TrailRun`, `VirtualRun`) in the last 28 days: a run among the lookback activities, or any of the last four values of `week_summary.running.runs_per_7d_last_6` above 0. Athletes who do not run, or whose last run is older, get no row. `Warning` (never `Missing`) when `metrics.run` is null or `metrics.run.lthr` is null or not positive: run heart rate zones and run load fall back to unsuitable values. `OK` otherwise; when `metrics.run.lthr` equals the cycling `metrics.lthr`, the explanation adds that identical values usually mean the cycling value was copied. A missing threshold pace is never a warning and is not mentioned. Evidence: `run_lthr`, `cycling_lthr`, `runs_last_28d`. Area key `run_settings`; it is the last entry in `checks`. |
@@ -573,7 +573,7 @@ The estimate uses `16.6 + 8.87 * p5min W/kg`. Classification also includes
 leaves the percentage and flag null. Unless the flag is boolean `true`,
 the coach must not use the VO2Max value/category as limiter or performance
 trend evidence and states once that a maximal 5-minute effort is missing.
-Week-data schema version is `1.7.0`; the generated C# contract uses
+Week-data schema version is `1.7.1`; the generated C# contract uses
 `JsonElement?` for the boolean/string/null flag.
 
 ```bash
@@ -768,7 +768,7 @@ when the request says `Strength phase for this plan: none` or the athlete says
 so in chat.
 Planned events are fetched through Sunday of the current week, including the
 full ISO week containing the history start. The raw history remains internal.
-Week-data schema version is 1.7.0.
+Week-data schema version is 1.7.1.
 The local and hosted MCP `prepare_week_data` tools use the same derivation.
 Set `STRENGTH_HISTORY_WEEKS` to change the default history window, including
 the window used for the untagged count. In the coach activity payload, `is_hard_session` is true for
@@ -802,7 +802,7 @@ Output:
 
 Reads the most recent `coach_input_{monday}.json` (run `prepare_week_for_coach.py` first) and prints a compact JSON summary in the same format that the webservice MCP tool `get_latest_activities` returns. Useful for locally inspecting or testing the compact activity list without the full webservice stack.
 
-Returns 9 fields per activity: `id`, `date`, `name`, `duration_hours`, `training_load`, `avg_hr`, `max_hr`, `rpe`, `tags`.
+Returns 10 fields per activity: `id`, `type`, `date`, `name`, `duration_hours`, `training_load`, `avg_hr`, `max_hr`, `rpe`, `tags`. Swimming activities are included alongside rides, runs, and strength sessions.
 
 ```bash
 python scripts/get_latest_activities.py            # last 10 activities (default)
