@@ -1447,6 +1447,7 @@ def get_latest_activities(limit: int = 10) -> str:
             )
             compact = [
                 {
+                    "id": a.get("id"),
                     "date": a.get("date"),
                     "name": a.get("name"),
                     "type": a.get("type"),

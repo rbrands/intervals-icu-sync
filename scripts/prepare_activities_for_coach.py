@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from intervals_icu.activity_types import RUN_ACTIVITY_TYPES as _RUN_ACTIVITY_TYPES
+from intervals_icu.activity_types import SWIM_ACTIVITY_TYPES as _SWIM_ACTIVITY_TYPES
 from intervals_icu.client import get_activity_streams, get_activity_power_curve, get_activity_intervals
 from intervals_icu.config import API_KEY
 from intervals_icu.dfa_a1 import summarize_dfa_a1
@@ -385,7 +386,7 @@ _SUPPORTED_ACTIVITY_TYPES = {
     "TrailRun",
     "VirtualRun",
     "WeightTraining",
-}
+} | _SWIM_ACTIVITY_TYPES
 
 _STRENGTH_ACTIVITY_TYPES = {"WeightTraining"}
 
@@ -434,7 +435,10 @@ def _has_training_load(activity: dict) -> bool:
 
 def _passes_load_filter(activity: dict) -> bool:
     """Return True when an activity should be kept by load/metric rules."""
-    if activity.get("type") in _STRENGTH_ACTIVITY_TYPES:
+    if (
+        activity.get("type") in _STRENGTH_ACTIVITY_TYPES
+        or activity.get("type") in _SWIM_ACTIVITY_TYPES
+    ):
         return True
     if (
         activity.get("type") in _RUN_ACTIVITY_TYPES
@@ -711,6 +715,23 @@ def extract_fields(
     interval_hr_analysis: dict | None = None,
     dfa_a1_summary: dict | None = None,
 ) -> dict:
+    if activity.get("type") in _SWIM_ACTIVITY_TYPES:
+        avg_hr, max_hr = _extract_heart_rate(activity)
+        training_load_state = _extract_training_load_state(activity)
+        return {
+            "id": activity.get("id"),
+            "type": activity.get("type"),
+            "date": (activity.get("start_date_local") or "")[:10],
+            "name": activity.get("name"),
+            "duration_hours": round((activity.get("moving_time") or 0) / 3600, 2),
+            "training_load": activity.get("icu_training_load"),
+            **training_load_state,
+            "avg_hr": avg_hr,
+            "max_hr": max_hr,
+            "rpe": activity.get("icu_rpe"),
+            "tags": activity.get("tags") or [],
+            "notes": activity.get("description") or None,
+        }
     if activity.get("type") in _STRENGTH_ACTIVITY_TYPES:
         training_load_state = _extract_training_load_state(activity)
         return {

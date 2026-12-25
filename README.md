@@ -573,7 +573,7 @@ The estimate uses `16.6 + 8.87 * p5min W/kg`. Classification also includes
 leaves the percentage and flag null. Unless the flag is boolean `true`,
 the coach must not use the VO2Max value/category as limiter or performance
 trend evidence and states once that a maximal 5-minute effort is missing.
-Week-data schema version is `1.7.0`; the generated C# contract uses
+Week-data schema version is `1.7.1`; the generated C# contract uses
 `JsonElement?` for the boolean/string/null flag.
 
 ```bash
@@ -768,7 +768,7 @@ when the request says `Strength phase for this plan: none` or the athlete says
 so in chat.
 Planned events are fetched through Sunday of the current week, including the
 full ISO week containing the history start. The raw history remains internal.
-Week-data schema version is 1.7.0.
+Week-data schema version is 1.7.1.
 The local and hosted MCP `prepare_week_data` tools use the same derivation.
 Set `STRENGTH_HISTORY_WEEKS` to change the default history window, including
 the window used for the untagged count. In the coach activity payload, `is_hard_session` is true for
@@ -802,7 +802,7 @@ Output:
 
 Reads the most recent `coach_input_{monday}.json` (run `prepare_week_for_coach.py` first) and prints a compact JSON summary in the same format that the webservice MCP tool `get_latest_activities` returns. Useful for locally inspecting or testing the compact activity list without the full webservice stack.
 
-Returns 9 fields per activity: `id`, `date`, `name`, `duration_hours`, `training_load`, `avg_hr`, `max_hr`, `rpe`, `tags`.
+Returns 10 fields per activity: `id`, `type`, `date`, `name`, `duration_hours`, `training_load`, `avg_hr`, `max_hr`, `rpe`, `tags`. Swimming activities are included alongside rides, runs, and strength sessions.
 
 ```bash
 python scripts/get_latest_activities.py            # last 10 activities (default)
