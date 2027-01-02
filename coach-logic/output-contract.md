@@ -70,7 +70,7 @@ targets from the athlete data and the knowledge files.
 |---|---|
 | `date` | required; `YYYY-MM-DD`, calculated from `week_starting` |
 | `name` | required; short title |
-| `duration_minutes` | required; total duration. Generated ride: the sum of its steps. Library workout: copy the returned value. Strength: range in workout-library.md |
+| `duration_minutes` | required; total duration. Generated ride: the sum of its steps. Library workout: returned `duration_seconds` / 60, rounded to an integer. Strength: range in workout-library.md |
 | `description` | required; session goal, TSS, fueling. Strength: see below |
 | `tss` | required; integer per tss-calculation.md |
 | `tags` | required; non-empty array of canonical tags |
@@ -94,6 +94,11 @@ Do not emit `ride_type`; it is derived from the tags.
 **Library ride**
 - `library_workout_id` set; no `steps`, no `activity_type`. The stored workout
   is authoritative.
+
+**Existing planned workout** (only when the request asks to include it)
+- Copy date, name, duration, description, tags, and TSS unchanged, even
+  when a value is missing. Include `steps` only if the data has them (durations
+  in seconds); never invent them.
 
 **WeightTraining**
 - `activity_type` `"WeightTraining"`, `tss` 0, no `steps`, no

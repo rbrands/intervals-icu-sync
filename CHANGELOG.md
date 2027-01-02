@@ -18,7 +18,7 @@ Project and week-data schema version (`VERSION`, `schema_version`) is 1.8.0.
 
 ### Added
 
-- `coach-logic/tss-calculation.md` (TSS rules per workout and for weekly targets) and `coach-logic/output-contract.md` (format of plan text and upload JSON, final checklist), moved out of the system prompt. The Foundry agent keeps its inline contract for now.
+- `coach-logic/tss-calculation.md` (TSS rules per workout and for weekly targets) and `coach-logic/output-contract.md` (format of plan text and upload JSON, final checklist), moved out of the system prompt. The Foundry agent embeds the same two files at deploy time (`<<INSERT OUTPUT RULES HERE>>` in `foundry-agent/agent.yaml`) instead of maintaining its own copy.
 - `tests/test_system_prompt_size.py` checks the prompt size per discipline, the referenced knowledge files, and the JSON example in the output contract.
 
 ## [1.7.2] - 2026-12-30

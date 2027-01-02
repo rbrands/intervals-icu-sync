@@ -61,6 +61,12 @@ response = openai_client.responses.create(
 > helper, so the profiles are embedded and the agent applies the one matching
 > `{{discipline}}`. Users can also just state their discipline in chat.
 
+The `<<INSERT OUTPUT RULES HERE>>` placeholder is replaced with
+`../coach-logic/tss-calculation.md` and `../coach-logic/output-contract.md`. They are
+embedded instead of uploaded to the vector store, because the application parses the
+upload JSON and the format must always be in context. The general system prompt
+(`../prompts/system_prompt.md`) uses the same two files.
+
 ## Knowledge (file_search vector store)
 
 The `file_search` tool uses a vector store built from the `coach-logic/` files:
@@ -319,7 +325,8 @@ The script:
   promotes the created version as default.
 3. Builds/updates the configured toolbox with a skill reference and promotes
   the created toolbox version as default.
-4. Embeds all discipline profiles into the instructions placeholder.
+4. Embeds all discipline profiles, the TSS rules, and the output contract into the
+  instructions placeholders.
 5. Sets the selected vector store id on the `file_search` tool.
 6. Upserts the selected agent version through the Azure AI Projects SDK.
 
@@ -338,7 +345,7 @@ python foundry-agent/deploy_agent.py --dry-run
 
 This writes the rendered output to `foundry-agent/.rendered/` (git-ignored):
 
-- `instructions.txt` — instructions with all discipline profiles embedded
+- `instructions.txt` — instructions with all discipline profiles and output rules embedded
 - `agent.definition.json` — the full agent definition that would be deployed
 
 The `file_search` tool still shows the `<VECTOR_STORE_ID>` placeholder in a dry
