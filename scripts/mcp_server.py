@@ -25,8 +25,8 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_ROOT / "src"))
 sys.path.insert(0, str(SCRIPTS_DIR))  # allow direct import of scripts
 
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.server import TransportSecuritySettings
+from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 import upload_plan as _upload_plan  # direct import – no subprocess overhead
 from prepare_week_for_coach import (
     _merge_fueling_into_activities, _update_hard_session_recency,
@@ -57,12 +57,7 @@ _allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
 if _extra_host:
     _allowed_hosts.append(_extra_host)
 
-mcp = FastMCP(
-    "intervals-icu-coach",
-    host=os.environ.get("FASTMCP_HOST", "127.0.0.1"),
-    port=int(os.environ.get("FASTMCP_PORT", "8000")),
-    transport_security=TransportSecuritySettings(allowed_hosts=_allowed_hosts),
-)
+mcp = MCPServer("intervals-icu-coach")
 
 
 # ---------------------------------------------------------------------------
@@ -1014,7 +1009,12 @@ if __name__ == "__main__":
         # Example:
         #   $env:MCP_TRANSPORT="sse"; $env:FASTMCP_HOST="127.0.0.1"; $env:FASTMCP_PORT="8765"
         #   python scripts/mcp_server.py
-        mcp.run(transport="sse")
+        mcp.run(
+            transport="sse",
+            host=os.environ.get("FASTMCP_HOST", "127.0.0.1"),
+            port=int(os.environ.get("FASTMCP_PORT", "8000")),
+            transport_security=TransportSecuritySettings(allowed_hosts=_allowed_hosts),
+        )
     else:
         # stdio mode (default): used by Claude Desktop and other local MCP clients.
         mcp.run(transport="stdio")

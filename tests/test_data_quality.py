@@ -746,12 +746,12 @@ class DataQualityMcpTests(unittest.TestCase):
                 self.assertEqual(tool.output_schema["type"], "object")
                 self.assertIn("checks", tool.output_schema["properties"])
                 self.assertIn("overall", tool.output_schema["properties"])
-                content, structured = asyncio.run(server.mcp.call_tool(
+                result = asyncio.run(server.mcp.call_tool(
                     "check_athlete_data", {"athlete_data": payload},
                 ))
-                self.assertEqual(json.loads(content[0].text), report)
-                self.assertEqual(structured, report)
-                self.assertNotIn("result", structured)
+                self.assertEqual(json.loads(result.content[0].text), report)
+                self.assertEqual(result.structured_content, report)
+                self.assertNotIn("result", result.structured_content)
 
     def test_malformed_payload_raises_tool_error_and_hosted_logs(self):
         with self.assertRaises(ValueError):

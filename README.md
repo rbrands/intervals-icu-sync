@@ -247,7 +247,7 @@ intervals-icu-sync/
 │   ├── get_activity_streams_sampled.py  # Fetch sampled activity streams for one activity locally
 │   ├── list_workouts.py            # List workout library entries with duration, TSS and tags
 │   ├── generate_week_data_schema.py # Generate JSON Schema for consolidated week_data payload
-│   └── mcp_server.py               # FastMCP server exposing data as tools/resources
+│   └── mcp_server.py               # MCPServer exposing data as tools/resources
 ├── prompts/
 │   ├── system_prompt.md            # System prompt for the AI coach (LLM instructions)
 │   ├── discipline_climber.md       # Athlete profile block: climber / FTP focus
@@ -317,6 +317,7 @@ intervals-icu-sync/
 │   └── plans/                      # Training plan JSON files
 ├── tests/
 │   ├── test_data_quality.py        # Data-quality thresholds and MCP tool regression tests
+│   ├── test_mcp_protocol_compatibility.py  # Modern/legacy HTTP protocol and transport regressions
 │   ├── test_dfa_a1_analysis.py     # DFA a1 computation, activity gate and weekly aerobic-threshold aggregate
 │   ├── test_next_best_training_prompt.py  # Compact recommendation and upload prompt contract
 │   ├── test_strength_week_scope.py  # WeightTraining scope, summary and week phase resolver
@@ -335,7 +336,7 @@ intervals-icu-sync/
 ├── config.example.ps1              # Template for deployment/config values (copy to config.ps1)
 ├── setup.ps1                       # Helper script: generate local params and optionally push GitHub secrets
 ├── webservice/                     # MCP server deployed as Azure App Service (see webservice/README.md)
-│   ├── mcp_server.py               # ASGI webservice host for FastMCP endpoints
+│   ├── mcp_server.py               # ASGI webservice host for MCPServer endpoints
 │   ├── oauth_provider.py           # OAuth 2.0 provider for hosted MCP authentication
 │   ├── context.py                  # Request context/auth helper utilities
 │   ├── Check-Deployment.ps1        # Post-deployment smoke checks for webservice endpoints
@@ -369,6 +370,15 @@ The deployment script uses the stable skills API from `azure-ai-projects`
 Dependabot is configured in `.github/dependabot.yml` to check Python dependencies
 and GitHub Actions weekly. It creates grouped pull requests for minor and patch
 updates only; major-version updates remain disabled so upgrades require a manual review.
+
+Both MCP servers use the official Python SDK `mcp[cli]>=2.4.1,<3`, supporting the
+`2026-07-28` per-request protocol alongside legacy initialize-handshake versions
+through `2025-11-25`. The SDK 2 migration is an explicitly reviewed major upgrade;
+future major upgrades remain excluded from Dependabot.
+After upgrading an existing checkout, reinstall the appropriate requirements.
+The hosted service must be redeployed with `webservice/requirements.txt` to pick up
+the new SDK; changing Dependabot configuration alone does not update a running service.
+
 Dependabot pull requests use their own secrets rather than GitHub Actions secrets.
 Run `.\setup.ps1 -GitHub` after updating `config.ps1` to configure both sets,
 including the Azure and Foundry values needed by the deployment workflows.
@@ -573,7 +583,7 @@ The estimate uses `16.6 + 8.87 * p5min W/kg`. Classification also includes
 leaves the percentage and flag null. Unless the flag is boolean `true`,
 the coach must not use the VO2Max value/category as limiter or performance
 trend evidence and states once that a maximal 5-minute effort is missing.
-Week-data schema version is `1.7.1`; the generated C# contract uses
+Week-data schema version is `1.7.2`; the generated C# contract uses
 `JsonElement?` for the boolean/string/null flag.
 
 ```bash
@@ -768,7 +778,7 @@ when the request says `Strength phase for this plan: none` or the athlete says
 so in chat.
 Planned events are fetched through Sunday of the current week, including the
 full ISO week containing the history start. The raw history remains internal.
-Week-data schema version is 1.7.1.
+Week-data schema version is 1.7.2.
 The local and hosted MCP `prepare_week_data` tools use the same derivation.
 Set `STRENGTH_HISTORY_WEEKS` to change the default history window, including
 the window used for the untagged count. In the coach activity payload, `is_hard_session` is true for
@@ -891,7 +901,7 @@ Output: `data/processed/wbal_{activity_id}.json`
 
 ### `mcp_server.py`
 
-FastMCP server that exposes the training data pipeline and plan upload as MCP tools. Consolidated week data includes the daily traffic light under `week_summary.training_readiness`. It also offers a compact latest-activities method for clients that truncate large tool outputs and a sampled activity-stream tool for sub-km analysis. The stream tool supports optional stream selection, bounding by time or distance, and a fixed point cap (default 300) to keep outputs compact. See [MCP Server Integration](#mcp-server-integration) for setup and usage.
+MCPServer (official Python SDK 2.x) that exposes the training data pipeline and plan upload as MCP tools. Consolidated week data includes the daily traffic light under `week_summary.training_readiness`. It also offers a compact latest-activities method for clients that truncate large tool outputs and a sampled activity-stream tool for sub-km analysis. The stream tool supports optional stream selection, bounding by time or distance, and a fixed point cap (default 300) to keep outputs compact. See [MCP Server Integration](#mcp-server-integration) for setup and usage.
 
 ---
 

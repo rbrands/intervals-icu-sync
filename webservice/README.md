@@ -1,6 +1,23 @@
 # intervals-icu-coach – Webservice
 
-MCP server for Azure App Service. Exposes tools over SSE transport, with credentials passed per-request via HTTP headers.
+MCP server for Azure App Service. Exposes tools over Streamable HTTP and legacy SSE,
+with credentials resolved per request.
+
+## Protocol compatibility
+
+The server uses the official MCP Python SDK `mcp[cli]>=2.4.1,<3` and its
+`MCPServer` API. It supports the `2026-07-28` per-request protocol and the legacy
+initialize-handshake versions `2024-11-05`, `2025-03-26`, `2025-06-18`, and
+`2025-11-25`. Modern clients send the protocol envelope in `params._meta` and
+the matching MCP routing headers; an SDK upgrade does not make malformed
+requests valid.
+
+If Application Insights reports `Unsupported protocol version: 2026-07-28`
+with supported versions ending at `2025-11-25`, the running deployment still
+uses SDK 1.x. Redeploy the webservice so Oryx installs the updated
+`webservice/requirements.txt`, then promote the updated slot through the normal
+deployment workflow. A successful `/health` response alone does not verify
+MCP protocol compatibility.
 
 ## Tools
 
@@ -73,7 +90,8 @@ MCP_TRANSPORT=sse INTERVALS_DEV_MODE=true python webservice/mcp_server.py
 $env:MCP_TRANSPORT="sse"; $env:INTERVALS_DEV_MODE="true"; python webservice/mcp_server.py
 ```
 
-`MCP_TRANSPORT=sse` tells FastMCP to run in ASGI mode (instead of stdio).
+The webservice always starts its combined ASGI app; `MCP_TRANSPORT` is only used
+by the separate local server in `scripts/mcp_server.py`.
 **Both transports are always active with a single start command** — there is no separate mode for Streamable HTTP.
 The server exposes two transport endpoints:
 
@@ -347,7 +365,7 @@ This can be configured as the **Health check path** in the App Service settings 
 ```
 webservice/
 ├── context.py          # ContextVar definitions for per-request credentials
-├── mcp_server.py       # FastMCP server – tools + ASGI middleware
+├── mcp_server.py       # MCPServer – tools + ASGI middleware
 ├── requirements.txt    # Python dependencies (subset of root, + uvicorn)
 ├── README.md           # This file
 └── infra/

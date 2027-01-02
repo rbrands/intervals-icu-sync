@@ -114,8 +114,8 @@ _WEBSERVICE_DIR = Path(__file__).resolve().parent
 if str(_WEBSERVICE_DIR) not in sys.path:
     sys.path.insert(0, str(_WEBSERVICE_DIR))
 
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.server import TransportSecuritySettings
+from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
 from intervals_icu.client import (
@@ -410,18 +410,10 @@ _allowed_origins: list[str] = ["http://localhost:*", "https://localhost:*"]
 for _h in _extra_hosts:
     _allowed_origins.append(f"https://{_h}")
 
-mcp = FastMCP(
-    "intervals-icu-coach",
-    host=os.environ.get("FASTMCP_HOST", "0.0.0.0"),
-    port=_port,
-    # Sessions are in-memory per instance; stateless mode avoids
-    # "Bad Request: Missing session ID" after restarts, slot swaps and scale-out.
-    stateless_http=os.environ.get("MCP_STATELESS_HTTP", "true").strip().lower()
-    not in {"0", "false", "no", "off"},
-    transport_security=TransportSecuritySettings(
-        allowed_hosts=_allowed_hosts,
-        allowed_origins=_allowed_origins,
-    ),
+mcp = MCPServer("intervals-icu-coach")
+_transport_security = TransportSecuritySettings(
+    allowed_hosts=_allowed_hosts,
+    allowed_origins=_allowed_origins,
 )
 
 
@@ -1962,13 +1954,19 @@ def check_plan_tss(
 #   /sse  /messages/  – SSE transport (legacy)
 #   /mcp              – Streamable HTTP transport (modern)
 #
-# streamable_http_app() lazily creates mcp._session_manager. Its Starlette app
+# streamable_http_app() lazily creates the session manager. Its Starlette app
 # passes `lifespan=lambda app: self.session_manager.run()` internally; that
 # lifespan is lost when we extract routes only. We therefore carry it over
 # explicitly and also start the OAuth client retention loop so the storage
 # table is cleaned up automatically.
-_sse = mcp.sse_app()
-_http = mcp.streamable_http_app()  # initialises mcp._session_manager
+_sse = mcp.sse_app(transport_security=_transport_security)
+_http = mcp.streamable_http_app(
+    transport_security=_transport_security,
+    # Sessions are in-memory per instance; stateless mode avoids
+    # "Bad Request: Missing session ID" after restarts, slot swaps and scale-out.
+    stateless_http=os.environ.get("MCP_STATELESS_HTTP", "true").strip().lower()
+    not in {"0", "false", "no", "off"},
+)
 
 
 @contextlib.asynccontextmanager

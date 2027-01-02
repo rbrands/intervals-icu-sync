@@ -7,6 +7,14 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-30
+
+Project and week-data schema version (`VERSION`, `schema_version`) is 1.7.2.
+
+### Fixed
+
+- Migrated both MCP servers to the official Python SDK 2.x (`mcp[cli]>=2.4.1,<3`) so Streamable HTTP requests using protocol `2026-07-28` are no longer rejected as unsupported. Replaced `FastMCP` with `MCPServer`, moved transport configuration to the SDK 2 app/run methods, and retained legacy transports, stateless HTTP, and authentication. Updated direct tool-result handling, protocol regression tests, and deployment documentation. The hosted service requires redeployment to install the new SDK.
+
 ## [1.7.1] - 2026-12-25
 
 Project and week-data schema version (`VERSION`, `schema_version`) is 1.7.1.
