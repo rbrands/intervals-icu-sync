@@ -7,6 +7,20 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.8.0] - 2027-01-02
+
+Project and week-data schema version (`VERSION`, `schema_version`) is 1.8.0.
+
+### Changed
+
+- Shortened `prompts/system_prompt.md` so that it fits an 8,000-character instruction limit (for example in ChatGPT) with every discipline block. The prompt now declares the `coach-logic/` files mandatory; rules that duplicated `coach-logic/decision-process.md` were removed. **When updating, replace the system prompt and upload the two new files below together.**
+- Strength entries in `coach-logic/workout-library.md` now always use `tss` 0, matching the uploader.
+
+### Added
+
+- `coach-logic/tss-calculation.md` (TSS rules per workout and for weekly targets) and `coach-logic/output-contract.md` (format of plan text and upload JSON, final checklist), moved out of the system prompt. The Foundry agent embeds the same two files at deploy time (`<<INSERT OUTPUT RULES HERE>>` in `foundry-agent/agent.yaml`) instead of maintaining its own copy.
+- `tests/test_system_prompt_size.py` checks the prompt size per discipline, the referenced knowledge files, and the JSON example in the output contract.
+
 ## [1.7.2] - 2026-12-30
 
 Project and week-data schema version (`VERSION`, `schema_version`) is 1.7.2.

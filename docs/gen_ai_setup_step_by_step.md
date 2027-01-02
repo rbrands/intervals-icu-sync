@@ -50,8 +50,12 @@ Modular markdown files describing the coaching domain knowledge — share them w
 | `training-zones.md` | Power, HR and RPE zone definitions used by the coach |
 | `input-schema.md` | Description of the JSON input schema passed to the coach |
 | `workout-library.md` | Workout catalog by domain and dose level, including canonical tags |
+| `tss-calculation.md` | TSS rules per workout and for the weekly target comparison |
+| `output-contract.md` | Binding format of plan text and upload JSON, including the final checklist |
 
-> **Note:** Feel free to adapt the system prompt and the coach-logic files to your own training philosophy and preferences. However, keep `input-schema.md` and the plan JSON output contract in `system_prompt.md` **compatible** with `upload_plan.py` / `upload_week_plan` (required per workout: `date`, `name`, `duration_minutes`; optional: `description`, `tags`, `steps`).
+> **Required:** Upload every file listed above, whichever tool you use. The system prompt only contains the core rules and depends on these files.
+
+> **Note:** Feel free to adapt the system prompt and the coach-logic files to your own training philosophy and preferences. However, keep `input-schema.md` and the plan JSON format in `coach-logic/output-contract.md` **compatible** with `upload_plan.py` / `upload_week_plan` (required per workout: `date`, `name`, `duration_minutes`; optional: `description`, `tags`, `steps`).
 
 > **Keep your files up to date:** Check the [CHANGELOG](https://github.com/rbrands/intervals-icu-sync/blob/main/CHANGELOG.md) periodically for updates to the prompt and coach-logic files, and replace your uploaded copies when relevant changes are listed.
 
@@ -65,7 +69,7 @@ Modular markdown files describing the coaching domain knowledge — share them w
 - Open the project
 
 **Instructions**
-Paste the contents of `system_prompt.md` (with the discipline block already inserted).
+Paste the contents of `system_prompt.md` (with the discipline block already inserted). ChatGPT limits instructions to 8,000 characters; the prompt fits with every discipline block.
 
 **Files**
 Upload all files from `coach-logic/` here. Easy to update. ([Download as ZIP](https://download-directory.github.io/?url=https%3A%2F%2Fgithub.com%2Frbrands%2Fintervals-icu-sync%2Ftree%2Fmain%2Fcoach-logic))
@@ -133,7 +137,7 @@ For a standalone explanation of the architecture, browser workflow, API examples
 1. Open [Training Architect](https://training-architect.com) and connect your intervals.icu account with your **Athlete ID** and **API Key**.
 2. In the connection panel, select the **copy icon** next to the connection status. This copies the curated dataset to your clipboard.
 3. Paste the dataset into your GenAI tool together with the system prompt and coach-logic files from Section 01.
-4. Discuss the assessment and ask the GenAI tool to return the final training plan as JSON that follows the plan contract in `prompts/system_prompt.md`.
+4. Discuss the assessment and ask the GenAI tool to return the final training plan as JSON that follows the plan contract in `coach-logic/output-contract.md`.
 5. In Training Architect, select the **clipboard icon** next to **Create Plan** and paste the generated plan JSON.
 6. Training Architect validates the JSON automatically. Resolve any reported validation errors in the GenAI tool and paste the corrected JSON again.
 7. Review the validated plan. The upload to intervals.icu only happens after you explicitly confirm it.

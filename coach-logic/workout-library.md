@@ -267,7 +267,9 @@ Progression: 2,5 kg ergänzen, wenn alle Sätze geschafft wurden
 ```
 
 n is `week_summary.strength.phase_session_count` plus this workout's position
-in the target week, counting strength sessions in planned order. `<target>` is
+in the target week, counting strength sessions in planned order. If the
+target-week phase differs from `current_phase`, n restarts at this workout's
+position in that phase. `<target>` is
 the phase's total target (4–6, 2–3, 8–12, or ongoing), not a weekly target. When
 n reaches the phase minimum (4 for adaptation, 2 for transition, 8 for maximum),
 append one sentence in `response_language` that the phase minimum is reached and
@@ -275,8 +277,7 @@ the next phase is set automatically at the start of the following week.
 
 No `steps` (including nested steps), no `library_workout_id`;
 `activity_type: WeightTraining`, exactly one canonical `strength-<phase>` tag,
-and `duration_minutes` from the phase table. `tss` remains numeric and
-informational only: use a supplied planned value, or 0 if none is available;
+and `duration_minutes` from the phase table. `tss` is 0;
 never invent power steps or increase strength TSS to fill a Ride target.
 Strength has no fueling prescription. RPE is optional.
 

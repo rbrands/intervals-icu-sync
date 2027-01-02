@@ -49,7 +49,7 @@ Configure the GenAI tool with the repository's coaching material:
 
 - Use `prompts/system_prompt.md` as the system or project instruction.
 - Insert the matching athlete profile from `prompts/discipline_*.md`.
-- Add the files from `coach-logic/` as project knowledge or conversation context.
+- Add all files from `coach-logic/` (the system prompt depends on them) as project knowledge or conversation context.
 
 This setup is independent of MCP and only needs to be refreshed when the coaching material changes.
 
@@ -67,7 +67,7 @@ Race events marked with a race priority in intervals.icu are transferred automat
 
 Treat the initial result as a coaching discussion rather than immediately requesting a calendar upload. Verify assumptions, add subjective context, and resolve questions about readiness, availability, goals, or recent sessions.
 
-When the decisions are clear, ask the GenAI tool to return the final plan as JSON compatible with the plan contract in `prompts/system_prompt.md`.
+When the decisions are clear, ask the GenAI tool to return the final plan as JSON compatible with the plan contract in `coach-logic/output-contract.md`.
 
 ### 4. Paste and Validate the Plan
 

@@ -52,7 +52,6 @@ class StrengthReadinessPromptTests(unittest.TestCase):
     def test_readiness_only_limits_session_not_weekly_strength_frequency(self):
         for relative_path in (
             "coach-logic/decision-process.md",
-            "prompts/system_prompt.md",
             "foundry-agent/agent.yaml",
         ):
             with self.subTest(path=relative_path):
@@ -87,7 +86,6 @@ class StrengthReadinessPromptTests(unittest.TestCase):
         (e.g. a weekly Zwift club race) must not drop weekly strength."""
         for relative_path in (
             "coach-logic/decision-process.md",
-            "prompts/system_prompt.md",
             "foundry-agent/agent.yaml",
         ):
             with self.subTest(path=relative_path):
