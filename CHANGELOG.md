@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.8.0] - 2027-01-02
+
+Project and week-data schema version (`VERSION`, `schema_version`) is 1.8.0.
+
 ### Changed
 
 - Shortened `prompts/system_prompt.md` so that it fits an 8,000-character instruction limit (for example in ChatGPT) with every discipline block. The prompt now declares the `coach-logic/` files mandatory; rules that duplicated `coach-logic/decision-process.md` were removed. **When updating, replace the system prompt and upload the two new files below together.**
