@@ -124,8 +124,7 @@ Do not emit `ride_type`; it is derived from the tags.
 
 1. The JSON is valid and every entry has all required fields.
 2. Each entry matches exactly one entry type above.
-3. At most one ride and one `WeightTraining` entry per date. Already planned
-   workouts that the request asks to reproduce are exempt.
+3. At most one ride and one `WeightTraining` entry per date.
 4. No entry on a `training_allowed: false` day. On LIMITED days, the duration
    of ALL entries together is within `max_training_time_hours`.
 5. No completed or already planned key session is duplicated.
