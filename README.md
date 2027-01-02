@@ -83,13 +83,15 @@ Canonical tag domains are `vo2max`, `lactate-threshold`, `aerobic-threshold`,
 | `training-zones.md` | Power, HR and RPE zone definitions used by the coach |
 | `input-schema.md` | Description of the JSON input schema passed to the coach |
 | `workout-library.md` | Workout catalog by domain and dose level, including canonical tags, breakaway sets, and criterium microbursts |
+| `tss-calculation.md` | TSS rules per workout and for the weekly target comparison |
+| `output-contract.md` | Binding format of plan text and upload JSON, including the final checklist |
 
 The combination of:
 - structured data (intervals.icu)
 - domain-specific prompt (`prompts/system_prompt.md`)
 - LLM reasoning
 
-creates a lightweight but powerful coaching system. The full system prompt is maintained in [`prompts/system_prompt.md`](prompts/system_prompt.md).
+creates a lightweight but powerful coaching system. The system prompt is maintained in [`prompts/system_prompt.md`](prompts/system_prompt.md). It is deliberately short and declares the `coach-logic/` files mandatory, so always provide both together.
 
 ### Deterministic data-quality check
 
@@ -265,6 +267,8 @@ intervals-icu-sync/
 │   ├── training-zones.md           # Power, HR and RPE zone definitions
 │   ├── input-schema.md             # JSON input schema description for the AI coach
 │   ├── workout-library.md          # Workout catalog by domain and dose level (with canonical tags)
+│   ├── tss-calculation.md          # TSS rules per workout and for weekly targets
+│   ├── output-contract.md          # Format of plan text and upload JSON
 │   └── skill/
 │       └── SKILL.md                # Foundry skill manifest used by foundry-agent/deploy_agent.py
 ├── contracts/
@@ -525,7 +529,7 @@ data/processed/coach_input_{monday}.json
 ```
 for the week. Share this file with your "coach" (ChatGPT, Claude etc ...) and discuss the outcome and the plan for the week.
 
-Ask your "coach" to create a plan for the week as JSON file. The format of the JSON is described in the system prompt above. Copy this JSON into `data/plan/week_plan.json` and run 
+Ask your "coach" to create a plan for the week as JSON file. The format of the JSON is described in [`coach-logic/output-contract.md`](coach-logic/output-contract.md). Copy this JSON into `data/plan/week_plan.json` and run 
 ```
 python ./scripts/upload_plan.py
 ```

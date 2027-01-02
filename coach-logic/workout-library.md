@@ -275,8 +275,7 @@ the next phase is set automatically at the start of the following week.
 
 No `steps` (including nested steps), no `library_workout_id`;
 `activity_type: WeightTraining`, exactly one canonical `strength-<phase>` tag,
-and `duration_minutes` from the phase table. `tss` remains numeric and
-informational only: use a supplied planned value, or 0 if none is available;
+and `duration_minutes` from the phase table. `tss` is 0;
 never invent power steps or increase strength TSS to fill a Ride target.
 Strength has no fueling prescription. RPE is optional.
 
