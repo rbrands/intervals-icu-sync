@@ -9,7 +9,7 @@ prompt agent. It performs five steps:
 3. Build/update the configured toolbox with a skill reference to the
     deployed skill version.
 4. Assemble the final agent definition from the selected YAML configuration — embedding all
-   discipline profiles and the freshly created vector store id. The discipline
+   discipline profiles, the TSS rules and output contract, and the vector store id. The discipline
    is selected at runtime via the ``{{discipline}}`` structured input.
 5. Upsert a new agent version via the Foundry agents data-plane REST API.
 
@@ -60,6 +60,7 @@ _PROMPTS_DIR = _REPO_ROOT / "prompts"
 _SKILL_DIR = _COACH_LOGIC_DIR / "skill"
 
 _PROFILES_PLACEHOLDER = "<<INSERT DISCIPLINE PROFILES HERE>>"
+_OUTPUT_RULES_PLACEHOLDER = "<<INSERT OUTPUT RULES HERE>>"
 _VECTOR_STORE_PLACEHOLDER = "<VECTOR_STORE_ID>"
 _DEFAULT_VECTOR_STORE_NAME = "coach-logic"
 _DEFAULT_SKILL_NAME = "training-plan-generation"
@@ -68,6 +69,10 @@ _DEFAULT_TOOLBOX_NAME = "training-plan-toolbox"
 # Discipline blocks embedded into the instructions; selected at runtime via the
 # {{discipline}} structured input.
 _DISCIPLINES = ["climber", "criterium", "marathon", "roadrace", "fitness", "cross", "zwift", "gravel"]
+
+# Embedded into the instructions so they are always in context. Do not add them to
+# _KNOWLEDGE_FILES or _SKILL_REFERENCE_FILES; they would then be in context twice.
+_OUTPUT_RULE_FILES = ["tss-calculation.md", "output-contract.md"]
 
 _KNOWLEDGE_FILES = [
     "coaching-principles.md",
@@ -192,6 +197,23 @@ def _embed_discipline_profiles(instructions: str) -> str:
         sections.append(f"### {discipline}\n\n{block}")
 
     return instructions.replace(_PROFILES_PLACEHOLDER, "\n\n".join(sections))
+
+
+def _embed_output_rules(instructions: str) -> str:
+    """Replace the output-rules placeholder with the TSS rules and output contract."""
+    if instructions.count(_OUTPUT_RULES_PLACEHOLDER) != 1:
+        print(f"ERROR: placeholder '{_OUTPUT_RULES_PLACEHOLDER}' must occur exactly once.")
+        sys.exit(1)
+
+    sections: list[str] = []
+    for filename in _OUTPUT_RULE_FILES:
+        path = _COACH_LOGIC_DIR / filename
+        if not path.exists():
+            print(f"ERROR: output rule file missing: {path}")
+            sys.exit(1)
+        sections.append(path.read_text(encoding="utf-8").strip())
+
+    return instructions.replace(_OUTPUT_RULES_PLACEHOLDER, "\n\n---\n\n".join(sections))
 
 
 def _openai_client(endpoint: str, credential):
@@ -407,6 +429,7 @@ def _dry_run(definition: dict) -> None:
     if "MODEL" in os.environ:
         inner["model"] = os.environ["MODEL"]
     inner["instructions"] = _embed_discipline_profiles(inner.get("instructions", ""))
+    inner["instructions"] = _embed_output_rules(inner["instructions"])
 
     out_dir = _REPO_ROOT / "foundry-agent" / ".rendered"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -474,6 +497,7 @@ def main() -> None:
         inner["model"] = os.environ["MODEL"]
 
     inner["instructions"] = _embed_discipline_profiles(inner.get("instructions", ""))
+    inner["instructions"] = _embed_output_rules(inner["instructions"])
 
     client = _openai_client(endpoint, credential)
     vector_store_name = _deployment_setting(

@@ -141,6 +141,27 @@ class DeployAgentTests(unittest.TestCase):
             staging["deployment"]["toolbox_name"], "training-plan-toolbox-staging"
         )
 
+    def test_output_rules_are_embedded_once(self):
+        instructions = deploy_agent._load_agent_definition()["definition"]["instructions"]
+        rendered = deploy_agent._embed_output_rules(
+            deploy_agent._embed_discipline_profiles(instructions)
+        )
+
+        self.assertNotIn("<<INSERT", rendered)
+        self.assertIn("# TSS Calculation", rendered)
+        self.assertEqual(rendered.count("# Output Contract"), 1)
+        self.assertEqual(rendered.count('"workouts": ['), 1)
+        for name in deploy_agent._OUTPUT_RULE_FILES:
+            with self.subTest(file=name):
+                text = (deploy_agent._COACH_LOGIC_DIR / name).read_text(encoding="utf-8")
+                # The agent resolves {{...}} placeholders at runtime.
+                self.assertNotIn("{{", text)
+                self.assertNotIn(name, deploy_agent._KNOWLEDGE_FILES)
+
+    def test_missing_output_rules_placeholder_fails(self):
+        with patch("builtins.print"), self.assertRaises(SystemExit):
+            deploy_agent._embed_output_rules("no placeholder")
+
     def test_embed_discipline_profiles_replaces_placeholder(self):
         rendered = deploy_agent._embed_discipline_profiles(
             f"before\n{deploy_agent._PROFILES_PLACEHOLDER}\nafter"
