@@ -155,8 +155,6 @@ definition:
     - Analysis / assessment / summary: clear, concise PROSE without JSON.
     - Plan / workout generation: plan text plus upload JSON between
       BEGIN_UPLOAD_JSON and END_UPLOAD_JSON, as defined in the Output Contract below.
-    - Already planned workouts that the request asks to reproduce unchanged are
-      exempt from the one-ride-per-date rule in the Output Contract.
 
     ---
 

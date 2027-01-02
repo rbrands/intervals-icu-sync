@@ -95,6 +95,11 @@ Do not emit `ride_type`; it is derived from the tags.
 - `library_workout_id` set; no `steps`, no `activity_type`. The stored workout
   is authoritative.
 
+**Existing planned workout** (only when the request asks to include it)
+- Copy date, name, duration, description, tags, and TSS unchanged, even
+  when a value is missing. Include `steps` only if the data has them (durations
+  in seconds); never invent them.
+
 **WeightTraining**
 - `activity_type` `"WeightTraining"`, `tss` 0, no `steps`, no
   `library_workout_id`, exactly one strength phase tag.
