@@ -70,7 +70,7 @@ targets from the athlete data and the knowledge files.
 |---|---|
 | `date` | required; `YYYY-MM-DD`, calculated from `week_starting` |
 | `name` | required; short title |
-| `duration_minutes` | required; total duration, equal to the sum of the steps |
+| `duration_minutes` | required; total duration. Generated ride: the sum of its steps. Library workout: copy the returned value. Strength: range in workout-library.md |
 | `description` | required; session goal, TSS, fueling. Strength: see below |
 | `tss` | required; integer per tss-calculation.md |
 | `tags` | required; non-empty array of canonical tags |
